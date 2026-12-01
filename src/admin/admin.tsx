@@ -47,7 +47,26 @@ function beep() {
 
 export default function AdminPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
-  useEffect(() => { document.title = 'لوحة عسل النقاء'; api('/admin/me').then(res => setAuthed(res.ok)); }, []);
+  useEffect(() => {
+    document.title = 'لوحة عسل النقاء';
+    // Makes the dashboard installable as its own app ("Add to Home Screen"), which iPhone needs for notifications.
+    const tags: [string, Record<string, string>][] = [
+      ['link', { rel: 'manifest', href: '/admin.webmanifest' }],
+      ['link', { rel: 'apple-touch-icon', href: '/admin-apple-touch-icon.png' }],
+      ['meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }],
+      ['meta', { name: 'mobile-web-app-capable', content: 'yes' }],
+      ['meta', { name: 'apple-mobile-web-app-title', content: 'لوحة النقاء' }],
+      ['meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'default' }],
+    ];
+    for (const [tag, attrs] of tags) {
+      const el = document.createElement(tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      el.setAttribute('data-admin', '');
+      document.head.appendChild(el);
+    }
+    api('/admin/me').then(res => setAuthed(res.ok));
+    return () => document.head.querySelectorAll('[data-admin]').forEach(el => el.remove());
+  }, []);
   if (authed === null) return <div className="nqa"><p className="nqa-center">جاري التحميل…</p></div>;
   return authed ? <Dashboard onLogout={() => setAuthed(false)} /> : <Login onDone={() => setAuthed(true)} />;
 }
@@ -82,6 +101,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [busyId, setBusyId] = useState<number | null>(null);
   const lastMax = useRef(0);
   const [fresh, setFresh] = useState<Set<number>>(new Set());
+  const push = usePush();
 
   const load = useCallback(async () => {
     const res = await api<Listing>('/admin/orders?status=' + tab);
@@ -137,7 +157,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         <div className="nqa-brand"><img src="/images/brand-logo.webp" alt="" width="40" height="40" /><strong>لوحة عسل النقاء</strong></div>
         <div className="nqa-actions">
           <button type="button" onClick={load} aria-label="تحديث"><RefreshCw size={18} /></button>
-          <PushToggle />
+          <PushToggle push={push} />
           <button type="button" onClick={logout} aria-label="خروج"><LogOut size={18} /></button>
         </div>
       </header>
@@ -150,6 +170,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           <span>الطلب أونلاين</span><strong>{data?.accepting ? 'شغّال' : 'موقّف'}</strong>
         </button>
       </section>
+
+      <PushCard push={push} />
 
       <nav className="nqa-tabs" aria-label="حالة الطلبات">
         {TABS.map(item => <button key={item.key} type="button" aria-pressed={tab === item.key} onClick={() => setTab(item.key)}>{item.label}<span>{countOf(item.key)}</span></button>)}
@@ -203,19 +225,22 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   );
 }
 
-/* Phone notifications for new orders, through a small service worker scoped to /admin. */
-function PushToggle() {
+/* Phone notifications for new orders, through a small service worker scoped to /admin.
+   iPhone only allows them once the dashboard is added to the Home Screen and opened from there. */
+const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+function usePush() {
   const supported = typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState<boolean | null>(supported ? null : false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!supported) return;
     navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin' })
       .then(reg => reg.pushManager.getSubscription())
       .then(sub => setOn(!!sub))
-      .catch(() => undefined);
+      .catch(() => setOn(false));
   }, [supported]);
-  if (!supported) return null;
   const toggle = async () => {
     setBusy(true);
     try {
@@ -238,12 +263,56 @@ function PushToggle() {
       setOn(true);
       await api('/admin/push/test', { body: { endpoint: sub.endpoint } });
     } catch {
-      window.alert('ما قدرنا نفعّل الإشعارات على هالجهاز. على الآيفون لازم تضيف اللوحة للشاشة الرئيسية أول.');
+      window.alert('ما قدرنا نفعّل الإشعارات على هالجهاز. تأكد إن الإشعارات مسموحة للمتصفح من إعدادات التلفون وجرّب مرة ثانية.');
     } finally { setBusy(false); }
   };
+  return { supported, on, busy, toggle };
+}
+
+/** Header icon: only once notifications are on (lets you turn them off). */
+function PushToggle({ push }: { push: ReturnType<typeof usePush> }) {
+  if (!push.supported || !push.on) return null;
   return (
-    <button type="button" onClick={toggle} disabled={busy} aria-pressed={on} aria-label={on ? 'إيقاف الإشعارات' : 'تفعيل الإشعارات'} className={on ? 'is-on' : ''}>
-      {on ? <Bell size={18} /> : <BellOff size={18} />}<span>{on ? 'الإشعارات شغّالة' : 'فعّل الإشعارات'}</span>
+    <button type="button" onClick={push.toggle} disabled={push.busy} aria-pressed="true" aria-label="إيقاف الإشعارات" className="is-on">
+      <Bell size={18} /><span>الإشعارات شغّالة</span>
     </button>
+  );
+}
+
+/** Card under the stats until this device gets notifications: the button, or how to get there on iPhone. */
+function PushCard({ push }: { push: ReturnType<typeof usePush> }) {
+  if (push.on !== false) return null;
+  if (!push.supported) {
+    return (
+      <section className="nqa-push">
+        <BellOff size={26} aria-hidden="true" />
+        {isIos() && !isStandalone() ? (
+          <div>
+            <strong>عشان توصلك إشعارات الطلبات على الآيفون:</strong>
+            <ol>
+              <li>افتح هالصفحة من <b>Safari</b>.</li>
+              <li>اكبس زر المشاركة <b>⬆︎</b> تحت.</li>
+              <li>اختار <b>«إضافة إلى الشاشة الرئيسية»</b> ثم «إضافة».</li>
+              <li>افتح <b>«لوحة النقاء»</b> من الشاشة الرئيسية، وادخل، ورح يطلعلك زر تفعيل الإشعارات.</li>
+            </ol>
+          </div>
+        ) : (
+          <div>
+            <strong>هالمتصفح ما بيدعم الإشعارات.</strong>
+            <p>افتح اللوحة من <b>Chrome</b> على أندرويد، أو أضفها للشاشة الرئيسية على الآيفون (iOS 16.4 أو أحدث).</p>
+          </div>
+        )}
+      </section>
+    );
+  }
+  return (
+    <section className="nqa-push">
+      <BellOff size={26} aria-hidden="true" />
+      <div>
+        <strong>الإشعارات مطفية على هالجهاز</strong>
+        <p>فعّلها عشان يوصلك إشعار مع كل طلب جديد، حتى لو اللوحة مسكّرة.</p>
+      </div>
+      <button type="button" onClick={push.toggle} disabled={push.busy}>{push.busy ? 'لحظة…' : 'فعّل الإشعارات'}</button>
+    </section>
   );
 }

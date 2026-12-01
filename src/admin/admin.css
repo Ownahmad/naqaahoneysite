@@ -78,3 +78,14 @@
 .nqa-buttons { display: flex; gap: 6px; }
 .nqa-next { padding: 10px 16px; border: 0; border-radius: 12px; background: var(--a-ink); color: var(--a-card); font-weight: 800; }
 .nqa-cancel { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--a-line); background: transparent; color: var(--a-muted); font-weight: 700; }
+
+/* Notifications card: shown until this device gets new-order notifications. */
+.nqa-push { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; max-width: 1068px; margin: 10px auto 0; padding: 14px 16px; border-radius: 18px; background: #fff3dc; color: #4a3208; border: 1px solid #f0d49a; }
+.nqa-push > svg { flex: none; color: #b07513; }
+.nqa-push > div { flex: 1 1 220px; display: grid; gap: 4px; }
+.nqa-push p { margin: 0; font-size: .9rem; }
+.nqa-push ol { margin: 4px 0 0; padding-inline-start: 20px; display: grid; gap: 4px; font-size: .92rem; }
+.nqa-push > button { flex: 1 1 100%; padding: 13px; border: 0; border-radius: 12px; background: var(--a-gold); color: #241a0f; font-weight: 800; font-size: 1rem; }
+@media (min-width: 640px) { .nqa-push > button { flex: 0 0 auto; padding: 12px 22px; } }
+@media (max-width: 1100px) { .nqa-push { margin-inline: 16px; } }
+@media (prefers-color-scheme: dark) { .nqa-push { background: #3a2a12; color: #f6e2b8; border-color: #6b4c1c; } .nqa-push > svg { color: #f0c56d; } }
