@@ -1,4 +1,4 @@
-import { text } from './i18n';
+import { text } from './text';
 
 type Localized = ReturnType<typeof text>;
 export type FilterKey = 'all' | 'honey' | 'bee' | 'dermoder';
@@ -50,3 +50,26 @@ export const products: Product[] = [
 
 export const productPath = (id: string) => `/products/${id}/`;
 export const productThumbnail = (id: string) => `/catalog-thumbnails/${id}.webp`;
+
+// Bundles from the "offers" section. They go in the cart like products (quantity key "bundle").
+export type Bundle = { id: string; name: Localized; description: Localized; image: string; artworkClass: string; price: number };
+export const bundles: Bundle[] = [
+  { id: 'bundle-winter', name: text('بكج الشتاء', 'Winter Bundle'), description: text('كيلو عسل حمضيات، وعكبر، وقزحة سائلة.', '1 kg of citrus honey, propolis, and liquid black seed paste.'), image: '/images/winter-bundle-title.svg', artworkClass: '', price: 15 },
+  { id: 'bundle-power', name: text('بكج القوة', 'Power Bundle'), description: text('عسل جرجير مع 10 غرامات من غذاء ملكات النحل البودرة. السعر شامل التوصيل لكل المملكة.', 'Arugula honey with 10 g of powdered royal jelly. Includes delivery throughout Jordan.'), image: '/images/power-bundle.webp', artworkClass: 'bundle-photo-cropped', price: 15 },
+];
+export const BUNDLE_KEY = 'bundle';
+
+/**
+ * One cart line, resolved from the catalog: the name, the size label and the unit price.
+ * Shared by the cart in the browser and by the Worker, which recomputes every price on its side.
+ */
+export function orderLine(productId: string, quantityKey: string): { name: Localized; size: Localized; unitPrice: number; thumb: string } | null {
+  if (quantityKey === BUNDLE_KEY) {
+    const bundle = bundles.find(entry => entry.id === productId);
+    return bundle ? { name: bundle.name, size: text('بكج', 'Bundle'), unitPrice: bundle.price, thumb: bundle.image } : null;
+  }
+  const product = products.find(entry => entry.id === productId);
+  const quantity = product?.quantities.find(entry => entry.key === quantityKey);
+  if (!product || !quantity) return null;
+  return { name: product.name, size: quantity.label, unitPrice: Number((product.price * quantity.multiplier).toFixed(2)), thumb: productThumbnail(product.id) };
+}

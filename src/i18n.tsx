@@ -1,7 +1,9 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 
+import { text, type Text } from './text';
+
+export { text };
 export type Language = 'ar' | 'en';
-type Text = { ar: string; en: string };
 
 const STORAGE_KEY = 'pure-honey-language';
 
@@ -19,8 +21,6 @@ function storedLanguage(): Language | null {
     return null;
   }
 }
-
-export const text = (ar: string, en: string): Text => ({ ar, en });
 
 function formatDisplayText(value: string): string {
   const digits = value.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) - (digit >= '۰' ? 0x06f0 : 0x0660)));

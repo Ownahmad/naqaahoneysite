@@ -1,4 +1,8 @@
-import { type AnchorHTMLAttributes, type ReactNode, useEffect, useState } from 'react';
+import { type AnchorHTMLAttributes, type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
+import { AccountButton, AccountProvider } from './account';
+import { Checkout } from './checkout';
+import OrderStatusPage from './pages/order-status';
+import './store-forms.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ScrollBee } from '@/components/scroll-bee';
@@ -9,7 +13,10 @@ import { toast } from '@/hooks/use-toast';
 import { LanguageProvider, LanguageSwitcher, text, useI18n } from '@/i18n';
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Facebook, Gift, Instagram, MapPin, Menu, MessageCircle, Phone, Star, X, ShoppingCart, Plus, Minus, Trash2 } from 'lucide-react';
 import { Route, Switch } from 'wouter';
-import { products, productPath, productThumbnail, type FilterKey, type Product } from './products';
+import { BUNDLE_KEY, bundles, orderLine, products, productPath, productThumbnail, type Bundle, type FilterKey, type Product } from './products';
+
+// The dashboard is its own bundle, so shoppers never download it.
+const AdminPage = lazy(() => import('./admin/admin'));
 import './light-theme.css';
 
 const queryClient = new QueryClient();
@@ -123,7 +130,6 @@ function ProductCard({ product, favorite, onFavorite, onAdd }: { product: Produc
       </div>
       <div className="relative z-20 mx-3 mb-3 grid gap-2 sm:mx-4 sm:mb-4">
         <button type="button" onClick={() => onAdd(product, quantityKey, price)} className="honey-button flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#d69b39] py-2.5 text-xs font-extrabold sm:gap-2 sm:text-sm text-black" aria-label={`${t(s.addCart)} ${t(product.name)}`}>{t(s.addCart)} <ShoppingCart size={16} /></button>
-        <WhatsAppLink product={t(product.name)} quantity={t(selected.label)} price={money(price)} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#141414] px-1 py-2.5 text-xs font-bold sm:gap-2 sm:text-sm text-[#c6ad81] hover:bg-white/5">{t(s.orderWhatsapp)} <MessageCircle size={16} /></WhatsAppLink>
       </div>
     </article>
   );
@@ -176,21 +182,16 @@ function Lightbox({ items, index, setIndex, close }: { items: GalleryItem[]; ind
   );
 }
 
-type CartItem = { id: string; productId: string; quantityKey: string; price: number; count: number };
-function Cart({ open, close, cart, update, remove, clear }: { open: boolean; close: () => void; cart: CartItem[]; update: (id: string, delta: number) => void; remove: (id: string) => void; clear: () => void }) {
-  const { t, s, money, language, dir } = useI18n();
-  const total = cart.reduce((sum, item) => sum + item.price * item.count, 0);
+type CartItem = { id: string; productId: string; quantityKey: string; count: number };
+function Cart({ open, close, cart, update, remove, clear, checkout }: { open: boolean; close: () => void; cart: CartItem[]; update: (id: string, delta: number) => void; remove: (id: string) => void; clear: () => void; checkout: () => void }) {
+  const { t, s, money, dir } = useI18n();
+  const total = cart.reduce((sum, item) => sum + (orderLine(item.productId, item.quantityKey)?.unitPrice ?? 0) * item.count, 0);
   useEffect(() => {
     if (!open) return;
     const handler = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); }; document.addEventListener('keydown', handler); document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', handler); document.body.style.overflow = ''; };
   }, [open, close]);
   if (!open) return null;
-  const lines = cart.map(item => {
-    const product = products.find(entry => entry.id === item.productId)!; const quantity = product.quantities.find(entry => entry.key === item.quantityKey)!;
-    return `- ${t(product.name)} (${t(quantity.label)}) x${item.count} = ${money(item.price * item.count)}`;
-  }).join('\n');
-  const message = language === 'ar' ? `السلام عليكم، أود طلب المنتجات التالية:\n\n${lines}\n\nالمجموع: ${money(total)}` : `Hello, I would like to order:\n\n${lines}\n\nTotal: ${money(total)}`;
   return (
     <div dir={dir} className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={t(s.shoppingCart)}>
       <button className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={close} aria-label={t(s.close)} />
@@ -198,34 +199,19 @@ function Cart({ open, close, cart, update, remove, clear }: { open: boolean; clo
         <div className="flex items-center justify-between border-b border-white/10 p-5"><h2 className="font-display text-xl text-[#f3dfae]">{t(s.shoppingCart)}</h2><button onClick={close} aria-label={t(s.close)}><X /></button></div>
         <div className="flex-1 overflow-y-auto p-5">{cart.length === 0 ? <div className="flex h-full flex-col items-center justify-center text-zinc-500"><ShoppingCart size={48} className="mb-4 opacity-20" /><p>{t(s.emptyCart)}</p></div> :
           <div className="grid gap-4">{cart.map(item => {
-            const product = products.find(entry => entry.id === item.productId)!; const quantity = product.quantities.find(entry => entry.key === item.quantityKey)!;
-            return <div key={item.id} className="flex gap-3 rounded-xl border border-white/5 bg-[#141414] p-3"><img src={productThumbnail(product.id)} loading="lazy" decoding="async" alt={t(product.name)} className="h-20 w-20 rounded-lg bg-[#050505] object-contain p-2" /><div className="flex min-w-0 flex-1 flex-col justify-between"><div><h3 className="font-bold text-[#f2dfb3]">{t(product.name)}</h3><div className="text-xs text-[#d5a955]">{t(quantity.label)}</div></div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex items-center gap-2 rounded-lg bg-[#050505] px-2 py-1"><button onClick={() => update(item.id, -1)} aria-label={t(s.decrease)}><Minus size={14} /></button><span>{item.count}</span><button onClick={() => update(item.id, 1)} aria-label={t(s.increase)}><Plus size={14} /></button></div><strong className="text-[#efbd4f]">{money(item.price * item.count)}</strong><button onClick={() => remove(item.id)} className="text-red-400" aria-label={t(s.remove)}><Trash2 size={16} /></button></div></div></div>;
+            const line = orderLine(item.productId, item.quantityKey);
+            if (!line) return null;
+            return <div key={item.id} className="flex gap-3 rounded-xl border border-white/5 bg-[#141414] p-3"><img src={line.thumb} loading="lazy" decoding="async" alt={t(line.name)} className="h-20 w-20 rounded-lg bg-[#050505] object-contain p-2" /><div className="flex min-w-0 flex-1 flex-col justify-between"><div><h3 className="font-bold text-[#f2dfb3]">{t(line.name)}</h3><div className="text-xs text-[#d5a955]">{t(line.size)}</div></div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex items-center gap-2 rounded-lg bg-[#050505] px-2 py-1"><button onClick={() => update(item.id, -1)} aria-label={t(s.decrease)}><Minus size={14} /></button><span>{item.count}</span><button onClick={() => update(item.id, 1)} aria-label={t(s.increase)}><Plus size={14} /></button></div><strong className="text-[#efbd4f]">{money(line.unitPrice * item.count)}</strong><button onClick={() => remove(item.id)} className="text-red-400" aria-label={t(s.remove)}><Trash2 size={16} /></button></div></div></div>;
           })}</div>}</div>
-        {cart.length > 0 && <div className="border-t border-white/10 p-5"><div className="mb-4 flex items-center justify-between font-bold"><span>{t(s.total)}</span><span className="font-display text-2xl text-[#efbd4f]">{money(total)}</span></div><WhatsAppLink message={message} className="honey-button flex w-full items-center justify-center gap-2 rounded-xl bg-[#d69b39] py-3.5 font-extrabold text-black">{t(s.checkout)} <MessageCircle size={18} /></WhatsAppLink><button onClick={clear} className="mt-3 w-full py-2 text-sm font-bold text-zinc-500 hover:text-white">{t(s.clearCart)}</button></div>}
+        {cart.length > 0 && <div className="border-t border-white/10 p-5"><div className="mb-4 flex items-center justify-between font-bold"><span>{t(s.total)}</span><span className="font-display text-2xl text-[#efbd4f]">{money(total)}</span></div><button type="button" onClick={checkout} data-testid="button-checkout" className="honey-button focus-ring flex w-full items-center justify-center gap-2 rounded-xl bg-[#d69b39] py-3.5 font-extrabold text-black">{t(text('إتمام الطلب', 'Checkout'))} <ShoppingCart size={18} /></button><button onClick={clear} className="mt-3 w-full py-2 text-sm font-bold text-zinc-500 hover:text-white">{t(s.clearCart)}</button></div>}
       </aside>
     </div>
   );
 }
 
-const offers = [
-  {
-    name: text('بكج الشتاء', 'Winter Bundle'),
-    description: text('كيلو عسل حمضيات، وعكبر، وقزحة سائلة.', '1 kg of citrus honey, propolis, and liquid black seed paste.'),
-    image: '/images/winter-bundle-title.svg',
-    artworkClass: '',
-    price: 15,
-  },
-  {
-    name: text('بكج القوة', 'Power Bundle'),
-    description: text('عسل جرجير مع 10 غرامات من غذاء ملكات النحل البودرة. السعر شامل التوصيل لكل المملكة.', 'Arugula honey with 10 g of powdered royal jelly. Includes delivery throughout Jordan.'),
-    image: '/images/power-bundle.webp',
-    price: 15,
-    artworkClass: 'bundle-photo-cropped',
-  },
-];
-
-function Offers() {
+function Offers({ onAdd }: { onAdd: (bundle: Bundle) => void }) {
   const { t, money } = useI18n();
+  const offers = bundles;
   return (
     <section id="offers" aria-labelledby="offers-title" className="scroll-mt-6 px-5 pb-6 pt-12 lg:px-10">
       <div className="mx-auto max-w-7xl">
@@ -240,9 +226,9 @@ function Offers() {
                 <h3 className="font-display text-3xl font-extrabold">{t(offer.name)}</h3>
                 <p className="mt-2 leading-relaxed">{t(offer.description)}</p>
                 <strong className="bundle-price mt-4 block font-display text-3xl">{money(offer.price)}</strong>
-                <WhatsAppLink product={t(offer.name)} quantity={t(text('بكج واحد', 'one bundle'))} price={money(offer.price)} className="honey-button mt-4 inline-flex items-center gap-2 rounded-xl px-5 py-3 font-extrabold">
-                  {t(text('اطلب البكج', 'Order this bundle'))} <MessageCircle size={18} aria-hidden="true" />
-                </WhatsAppLink>
+                <button type="button" onClick={() => onAdd(offer)} className="honey-button focus-ring mt-4 inline-flex items-center gap-2 rounded-xl px-5 py-3 font-extrabold">
+                  {t(text('أضف البكج للسلة', 'Add bundle to cart'))} <ShoppingCart size={18} aria-hidden="true" />
+                </button>
               </div>
               <div className={`bundle-photo mx-auto w-full max-w-52 overflow-hidden rounded-2xl ${offer.artworkClass}`}>
                 <img src={offer.image} alt={t(offer.name)} width="650" height="1165" loading="lazy" decoding="async" className="block h-auto w-full" />
@@ -275,18 +261,22 @@ function Home() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartAnimation, setCartAnimation] = useState(0);
-  const nav = [{ href: '#products', label: s.honey, filter: 'honey' as FilterKey }, { href: '#products', label: s.beeProducts, filter: 'bee' as FilterKey }, { href: '#products', label: s.dermoder, filter: 'dermoder' as FilterKey }, { href: '#offers', label: offersLabel }, { href: '#our-shop', label: s.shop }, { href: '#location', label: s.location }, { href: '#contact', label: s.contact }];
-  const add = (product: Product, quantityKey: string, price: number) => {
-    const id = `${product.id}-${quantityKey}`; setCart(current => current.some(item => item.id === id) ? current.map(item => item.id === id ? { ...item, count: item.count + 1 } : item) : [...current, { id, productId: product.id, quantityKey, price, count: 1 }]);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const addLine = (productId: string, quantityKey: string) => {
+    const id = `${productId}-${quantityKey}`;
+    setCart(current => current.some(item => item.id === id) ? current.map(item => item.id === id ? { ...item, count: item.count + 1 } : item) : [...current, { id, productId, quantityKey, count: 1 }]);
     setCartAnimation(current => current + 1);
-    const quantity = product.quantities.find(item => item.key === quantityKey)!;
-    toast({ title: t(s.added), description: `${t(product.name)} · ${t(quantity.label)}`, duration: 2500, className: 'border-[#d69b39]/40 bg-white text-[#49351e]', action: <ToastAction altText={t(s.openCart)} onClick={() => setCartOpen(true)} className="border-[#d69b39]/50 bg-[#d69b39] font-extrabold text-black">{t(s.openCart)}</ToastAction> });
+    const line = orderLine(productId, quantityKey)!;
+    toast({ title: t(s.added), description: `${t(line.name)} · ${t(line.size)}`, duration: 2500, className: 'border-[#d69b39]/40 bg-white text-[#49351e]', action: <ToastAction altText={t(s.openCart)} onClick={() => setCartOpen(true)} className="border-[#d69b39]/50 bg-[#d69b39] font-extrabold text-black">{t(s.openCart)}</ToastAction> });
   };
+  const nav = [{ href: '#products', label: s.honey, filter: 'honey' as FilterKey }, { href: '#products', label: s.beeProducts, filter: 'bee' as FilterKey }, { href: '#products', label: s.dermoder, filter: 'dermoder' as FilterKey }, { href: '#offers', label: offersLabel }, { href: '#our-shop', label: s.shop }, { href: '#location', label: s.location }, { href: '#contact', label: s.contact }];
+  const add = (product: Product, quantityKey: string) => addLine(product.id, quantityKey);
   const ArrowForward = dir === 'rtl' ? ArrowLeft : ArrowRight;
   return (
     <main id="top" dir={dir} className="storefront-light overflow-hidden">
       <ScrollBee />
-      <Cart open={cartOpen} close={() => setCartOpen(false)} cart={cart} update={(id, delta) => setCart(items => items.map(item => item.id === id ? { ...item, count: Math.max(1, item.count + delta) } : item))} remove={id => setCart(items => items.filter(item => item.id !== id))} clear={() => setCart([])} />
+      <Cart open={cartOpen} close={() => setCartOpen(false)} cart={cart} update={(id, delta) => setCart(items => items.map(item => item.id === id ? { ...item, count: Math.max(1, item.count + delta) } : item))} remove={id => setCart(items => items.filter(item => item.id !== id))} clear={() => setCart([])} checkout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
+      {checkoutOpen && <Checkout cart={cart} onClose={() => setCheckoutOpen(false)} onPlaced={() => setCart([])} whatsappHref={whatsapp} />}
       {/* Floating cart + social dock stay on screen all the time; the cart drawer and lightbox (z-50) simply cover them. */}
       <button type="button" onClick={() => setCartOpen(true)} aria-label={t(s.openCart)} data-testid="button-floating-cart" className="floating-cart focus-ring fixed end-4 z-40 flex items-center gap-2 rounded-full border border-[#b77c24]/30 bg-[#d99c37] px-3 py-3.5 font-bold text-[#241a0f] shadow-xl transition-transform hover:-translate-y-1 sm:end-6 sm:gap-3 sm:px-5">
         <ShoppingCart key={cartAnimation} size={22} className={cartAnimation ? "cart-added-icon" : undefined} aria-hidden="true" />
@@ -312,6 +302,7 @@ function Home() {
             ))}
             <WhatsAppLink aria-label="WhatsApp" title="WhatsApp" data-testid="link-social-whatsapp-header" className="social-whatsapp focus-ring flex h-9 w-9 sm:h-11 sm:w-auto shrink-0 items-center justify-center gap-2 rounded-full border sm:px-2.5 text-sm font-bold shadow-sm transition-all hover:-translate-y-0.5"><MessageCircle size={18} /><span className="hidden lg:inline">{t(s.orderNow)}</span></WhatsAppLink>
             <a href={mapUrl} target="_blank" rel="noreferrer" aria-label={t(s.map)} title={t(s.map)} data-testid="link-social-location-header" className="social-location location-pill focus-ring flex h-9 w-9 sm:h-11 sm:w-auto shrink-0 items-center justify-center gap-2 rounded-full border sm:ps-2 sm:pe-4 text-sm font-extrabold"><span className="location-pill-icon"><MapPin size={16} /></span><span className="hidden sm:inline">{t(s.map)}</span></a>
+            <AccountButton />
             <button onClick={() => setCartOpen(true)} className="focus-ring relative flex h-9 w-9 items-center justify-center gap-1 rounded-full border border-white/10 bg-[#111] sm:h-10 sm:w-auto sm:px-2.5" aria-label={t(s.openCart)}><ShoppingCart size={18} className="text-[#f3cf82]" /><span className="hidden text-xs font-extrabold text-[#f3cf82] sm:inline">{t(s.cart)}</span>{cart.length > 0 && <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#e4b95f] px-1 text-[10px] font-bold text-black">{cart.reduce((sum, item) => sum + item.count, 0)}</span>}</button>
             <button className="focus-ring flex h-9 w-9 items-center justify-center rounded-full border border-white/10 sm:h-10 sm:w-10 2xl:hidden" onClick={() => setMenu(!menu)} aria-label={t(menu ? s.closeMenu : s.openMenu)}>{menu ? <X /> : <Menu />}</button>
           </div>
@@ -354,7 +345,7 @@ function Home() {
         </div>
       </section>
 
-      <Offers />
+      <Offers onAdd={bundle => addLine(bundle.id, BUNDLE_KEY)} />
 
       <ProductCatalog filter={filter} setFilter={setFilter} favorites={favorites} onFavorite={toggleFavorite} onAdd={add} />
 
@@ -377,5 +368,14 @@ function NotFound() {
 }
 
 export default function App() {
-  return <QueryClientProvider client={queryClient}><ErrorBoundary><LanguageProvider><TooltipProvider><Switch><Route path="/" component={Home} /><Route component={NotFound} /></Switch></TooltipProvider><Toaster /></LanguageProvider></ErrorBoundary></QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}><ErrorBoundary><LanguageProvider><TooltipProvider>
+      <Switch>
+        <Route path="/"><AccountProvider><Home /></AccountProvider></Route>
+        <Route path="/order/:code">{params => <OrderStatusPage code={params.code} />}</Route>
+        <Route path="/admin"><Suspense fallback={null}><AdminPage /></Suspense></Route>
+        <Route component={NotFound} />
+      </Switch>
+    </TooltipProvider><Toaster /></LanguageProvider></ErrorBoundary></QueryClientProvider>
+  );
 }
