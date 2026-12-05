@@ -14,5 +14,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // The product pages (/products/<id>/) are static HTML with their own small script (cart + 3D jar).
+    rollupOptions: { input: { main: path.resolve(import.meta.dirname, 'index.html'), 'product-page': path.resolve(import.meta.dirname, 'src/product-page/main.ts') } },
   },
 });

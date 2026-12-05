@@ -29,6 +29,19 @@ const googleReviewsUrl = 'https://www.google.com/maps/place//data=!4m3!3m2!1s0x1
 type Localized = ReturnType<typeof text>;
 type CatalogFilter = FilterKey | 'favorites';
 const favoritesKey = 'naqaa-favorite-products';
+// The cart is kept in the browser so it survives reloads and product pages (/products/<id>/) can add to it.
+const cartKey = 'naqaa-cart';
+
+function readCart(): CartItem[] {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(cartKey) ?? '[]');
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((item): item is CartItem => !!item && typeof item.productId === 'string' && typeof item.quantityKey === 'string' && Number.isInteger(item.count) && item.count > 0 && !!orderLine(item.productId, item.quantityKey))
+      .map(item => ({ id: `${item.productId}-${item.quantityKey}`, productId: item.productId, quantityKey: item.quantityKey, count: Math.min(item.count, 99) }));
+  } catch {
+    return [];
+  }
+}
 
 function readFavorites(): string[] {
   try {
@@ -258,8 +271,15 @@ function Home() {
   const toggleFavorite = (id: string) => {
     setFavorites(current => current.includes(id) ? current.filter(saved => saved !== id) : [...current, id]);
   };
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [cartOpen, setCartOpen] = useState(false);
+  const [cart, setCart] = useState<CartItem[]>(readCart);
+  const [cartOpen, setCartOpen] = useState(() => new URLSearchParams(window.location.search).get('cart') === 'open');
+  useEffect(() => {
+    try { window.localStorage.setItem(cartKey, JSON.stringify(cart)); } catch { /* the cart still works for this visit */ }
+  }, [cart]);
+  useEffect(() => {
+    // Came from a product page's "go to cart": open it once, then tidy the address bar.
+    if (new URLSearchParams(window.location.search).get('cart') === 'open') window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+  }, []);
   const [cartAnimation, setCartAnimation] = useState(0);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const addLine = (productId: string, quantityKey: string) => {
