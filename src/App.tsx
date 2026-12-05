@@ -13,7 +13,7 @@ import { toast } from '@/hooks/use-toast';
 import { LanguageProvider, LanguageSwitcher, text, useI18n } from '@/i18n';
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Facebook, Gift, Instagram, MapPin, Menu, MessageCircle, Phone, Star, X, ShoppingCart, Plus, Minus, Trash2 } from 'lucide-react';
 import { Route, Switch } from 'wouter';
-import { BUNDLE_KEY, bundles, orderLine, products, productPath, productThumbnail, type Bundle, type FilterKey, type Product } from './products';
+import { BUNDLE_KEY, bundles, orderLine, products, productPath, productThumbnail, studioShots, type Bundle, type FilterKey, type Product } from './products';
 
 // The dashboard is its own bundle, so shoppers never download it.
 const AdminPage = lazy(() => import('./admin/admin'));
@@ -117,7 +117,7 @@ function ProductCard({ product, favorite, onFavorite, onAdd }: { product: Produc
         <Star size={19} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
       </button>
       <a href={productPath(product.id)} className="product-image-panel focus-ring relative flex aspect-[4/5] items-center justify-center overflow-hidden p-3">
-        <img src={productThumbnail(product.id)} loading="lazy" decoding="async" alt={t(product.name)} className="image-lift h-full w-full object-contain" />
+        <img src={productThumbnail(product.id)} loading="lazy" decoding="async" alt={t(product.name)} className={`image-lift h-full w-full object-contain${studioShots[product.id] ? " mix-blend-multiply" : ""}`} />
         {product.category !== 'honey' && <span className="absolute end-3 top-3 rounded-full border border-[#f1d28e]/20 bg-black/80 px-3 py-1 text-xs font-bold text-[#f4d58b]">{t(product.tone)}</span>}
         <span className="absolute bottom-3 start-3 flex h-9 w-9 items-center justify-center rounded-full bg-[#f7e4b3] text-black opacity-0 group-hover:opacity-100"><ArrowUpRight size={16} aria-hidden="true" /></span>
       </a>

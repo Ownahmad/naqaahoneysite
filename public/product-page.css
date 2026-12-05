@@ -13,3 +13,31 @@ li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items
 li a { border-radius: .55rem; background: #d99a2b; padding: .5rem .8rem; font-weight: 700; text-decoration: none; }
 a:hover { text-decoration: underline; }
 @media (max-width: 44rem) { main { grid-template-columns: 1fr; } .product-photo { max-height: 26rem; } }
+
+/* New studio shots sit on white: blend them into the cream page. */
+.product-photo.is-studio { mix-blend-mode: multiply; background: transparent; }
+
+/* 360° viewer */
+.viewer { margin: 0; display: grid; gap: .75rem; }
+.viewer-stage { position: relative; aspect-ratio: 1; border-radius: 1.25rem; background: radial-gradient(ellipse at 50% 40%, #fffdf8, #f8edda 72%); overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.viewer-stage.is-dragging { cursor: grabbing; }
+.viewer-stage:focus-visible { outline: 3px solid #d99a2b; outline-offset: 3px; }
+/* The whole spin layer is multiplied onto the cream, so the white photo backgrounds disappear while frames crossfade normally. */
+.viewer-spin { position: absolute; inset: 0; perspective: 1100px; mix-blend-mode: multiply; }
+.viewer-spin img, .viewer-still { position: absolute; inset: 4%; width: 92%; height: 92%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+.viewer-spin img { opacity: 0; background: #fff; }
+.viewer-still { mix-blend-mode: multiply; }
+.viewer-spin img:first-child { opacity: 1; }
+.viewer-spin[hidden], .viewer-still[hidden] { display: none; }
+.viewer-hint { position: absolute; inset-inline: 0; bottom: .9rem; width: max-content; margin-inline: auto; padding: .35rem .85rem; border-radius: 999px; background: rgb(45 27 18 / .78); color: #fff4dc; font-size: .85rem; font-weight: 700; pointer-events: none; }
+.viewer-hint[hidden] { display: none; }
+.viewer-views { display: flex; justify-content: center; gap: .5rem; }
+.viewer-views button { display: grid; justify-items: center; gap: .2rem; width: 5.25rem; padding: .35rem .35rem .45rem; border: 2px solid #e7d5b8; border-radius: .9rem; background: #fffaf0; color: #2d1b12; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.viewer-views button img { width: 100%; aspect-ratio: 1; object-fit: contain; mix-blend-mode: multiply; }
+.viewer-views button[aria-pressed="true"] { border-color: #d99a2b; background: #fff3dc; }
+
+/* The shop's own photo of the product, under the description */
+.shop-photo { margin: 1.25rem 0 0; }
+.shop-photo img { display: block; width: 100%; max-height: 26rem; object-fit: contain; border-radius: 1rem; background: #f8edda; }
+.shop-photo figcaption { margin-top: .4rem; color: #6b5140; font-size: .9rem; }
+@media (max-width: 44rem) { main { align-items: start; } }

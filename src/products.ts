@@ -51,6 +51,13 @@ export const products: Product[] = [
 export const productPath = (id: string) => `/products/${id}/`;
 export const productThumbnail = (id: string) => `/catalog-thumbnails/${id}.webp`;
 
+// Products with new studio shots on white: a clean main photo (/images/spin/<id>-main.webp) and, for most,
+// six views from one sheet (/images/spin/<id>-0..5.webp: front, side, other side, back, top, angled) for the 3D spin.
+export const studioShots: Record<string, { spin: boolean }> = {
+  sidr: { spin: true }, white: { spin: false }, citrus: { spin: true }, marar: { spin: true }, 'black-seed': { spin: true },
+  jarjeer: { spin: true }, spring: { spin: true }, 'propolis-liquid': { spin: true }, 'propolis-powder': { spin: true },
+};
+
 // Bundles from the "offers" section. They go in the cart like products (quantity key "bundle").
 export type Bundle = { id: string; name: Localized; description: Localized; image: string; artworkClass: string; price: number };
 export const bundles: Bundle[] = [

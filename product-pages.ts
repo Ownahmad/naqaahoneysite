@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
-import { products, productPath, type Product } from './src/products';
+import { products, productPath, studioShots, type Product } from './src/products';
 
 const site = 'https://honeynaqaa.com';
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({
@@ -9,6 +9,28 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({
 }[char]!));
 // The page shows the light webp copy; og:image and the sitemap keep the original jpg for link previews.
 const largeImage = (src: string) => src.replace(/\.(jpe?g|png)$/i, '-large.webp');
+
+// Spin order of the sheet views: front, side, back, other side (indexes into <id>-0..5.webp).
+const spinOrder = [0, 1, 3, 2];
+
+function renderViewer(product: Product, name: string) {
+  const shot = studioShots[product.id];
+  if (!shot) return `<img class="product-photo" src="${escapeHtml(largeImage(product.image))}" decoding="async" alt="${name} من عسل النقاء">`;
+  if (!shot.spin) return `<img class="product-photo is-studio" src="/images/spin/${product.id}-main.webp" decoding="async" alt="${name} من عسل النقاء">`;
+  const frames = spinOrder.map((view, index) => `<img src="/images/spin/${product.id}-${view}.webp" alt="${index ? '' : name + ' من عسل النقاء'}" decoding="async" draggable="false"${index ? ' aria-hidden="true"' : ''}>`).join('');
+  return `<figure class="viewer" data-viewer>
+      <div class="viewer-stage" tabindex="0" role="img" aria-label="${name}: اسحب يمين أو شمال لتلف العبوة">
+        <div class="viewer-spin">${frames}</div>
+        <img class="viewer-still" alt="" hidden>
+        <span class="viewer-hint" aria-hidden="true">↔ اسحب لتلف العبوة</span>
+      </div>
+      <div class="viewer-views" role="group" aria-label="زوايا المنتج">
+        <button type="button" aria-pressed="true" data-view="spin"><img src="/images/spin/${product.id}-0.webp" alt="">٣٦٠°</button>
+        <button type="button" aria-pressed="false" data-view="/images/spin/${product.id}-5.webp"><img src="/images/spin/${product.id}-5.webp" alt="">مائل</button>
+        <button type="button" aria-pressed="false" data-view="/images/spin/${product.id}-4.webp"><img src="/images/spin/${product.id}-4.webp" alt="">من فوق</button>
+      </div>
+    </figure>`;
+}
 
 function renderProduct(product: Product) {
   const url = site + productPath(product.id);
@@ -50,23 +72,24 @@ function renderProduct(product: Product) {
   <meta name="description" content="${description}">
   <link rel="canonical" href="${url}">
   <link rel="icon" href="/favicon.ico">
-  <link rel="preload" as="image" href="${escapeHtml(largeImage(product.image))}">
+  <link rel="preload" as="image" href="${studioShots[product.id] ? (studioShots[product.id].spin ? `/images/spin/${product.id}-0.webp` : `/images/spin/${product.id}-main.webp`) : escapeHtml(largeImage(product.image))}">
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${description}">
   <meta property="og:image" content="${image}">
   <meta property="og:url" content="${url}">
   <script type="application/ld+json">${JSON.stringify(structuredData).replace(/</g, '\\u003c')}</script>
-  <link rel="stylesheet" href="/product-page.css">
+  <link rel="stylesheet" href="/product-page.css">${studioShots[product.id]?.spin ? '\n  <script src="/product-viewer.js" defer></script>' : ''}
 </head>
 <body>
   <header><a href="/"><img src="/images/brand-logo.webp" alt="" width="48" height="48">عسل النقاء</a></header>
   <main>
-    <img class="product-photo" src="${escapeHtml(largeImage(product.image))}" decoding="async" alt="${name} من عسل النقاء">
+    ${renderViewer(product, name)}
     <div>
       <a href="/#products">جميع المنتجات</a>
       <h1>${name}</h1>
       <p>${description}</p>
       <ul>${orderOptions}</ul>
+      ${studioShots[product.id] ? `<figure class="shop-photo"><img src="${escapeHtml(largeImage(product.image))}" loading="lazy" decoding="async" alt="${name} في محل عسل النقاء"><figcaption>${name} من محل عسل النقاء</figcaption></figure>` : ''}
     </div>
   </main>
 </body>
