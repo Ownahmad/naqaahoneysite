@@ -25,7 +25,8 @@ const whatsapp = (message: string) => `whatsapp://send?phone=${phone}&text=${enc
 const instagramUrl = 'https://www.instagram.com/thepurehoney83';
 const facebookUrl = 'https://www.facebook.com/share/19YSRMvwz3/?mibextid=wwXIfr';
 const mapUrl = 'https://maps.app.goo.gl/8Sp9F1bWEX5653xN8';
-const googleReviewsUrl = 'https://www.google.com/maps/place//data=!4m3!3m2!1s0x151b7b000c5e5ba7:0x9ccd02a2b364cfea!12e1';
+// Opens Google's "write a review" box for the shop straight away (stars + text), not the reviews list.
+const googleReviewsUrl = 'https://search.google.com/local/writereview?placeid=ChIJp1teDAB7GxUR6s9ks6ICzZw';
 type Localized = ReturnType<typeof text>;
 type CatalogFilter = FilterKey | 'favorites';
 const favoritesKey = 'naqaa-favorite-products';
