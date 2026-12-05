@@ -1,12 +1,11 @@
 // A real 3D jar built from the product photos: the jar's outline spun into a lathe, wrapped in a texture made
 // from the front and back photos, with the top-view photo on the lid. Drag to turn it any way, pinch or scroll to zoom.
 import {
-  AdditiveBlending, CanvasTexture, CircleGeometry, Color, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, NoToneMapping, PerspectiveCamera, PlaneGeometry, PMREMGenerator, RepeatWrapping, Scene,
+  CanvasTexture, CircleGeometry, Color, DoubleSide, Group, LatheGeometry, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
+  NoToneMapping, PerspectiveCamera, PlaneGeometry, RepeatWrapping, Scene,
   SRGBColorSpace, Texture, TextureLoader, Vector2, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export type JarModel = {
   height: number;               // outline height in photo pixels
@@ -35,32 +34,24 @@ export async function mountJar(stage: HTMLElement, model: JarModel) {
   renderer.toneMapping = NoToneMapping;   // keep the photo's colours exactly
 
   const scene = new Scene();
-  const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
   const loader = new TextureLoader();
   const [wrap, top] = await Promise.all([loadTexture(loader, model.wrap), model.top ? loadTexture(loader, model.top) : Promise.resolve(null)]);
   wrap.colorSpace = SRGBColorSpace;
   wrap.wrapS = RepeatWrapping;
   wrap.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  wrap.minFilter = LinearMipmapLinearFilter;
 
   // Photo pixels -> scene units: the jar is 2 units tall, centred on the origin.
   const scale = 2 / model.height;
   const points = model.profile.map(([r, y]) => new Vector2(Math.max(0.002, r * scale), y * scale - 1));
   const jar = new Group();
   const lathe = new LatheGeometry(points, 128);
-  // The photo already carries its own light, so show it as is; alphaTest cuts out gaps like the paper cover's points.
-  const body = new Mesh(lathe, new MeshBasicMaterial({ map: wrap, side: DoubleSide, alphaTest: 0.5 }));
+  // The photos already carry their own light, so they are shown exactly as they are: no extra lighting or shine,
+  // so the colours on screen are the photo's colours.
+  const body = new Mesh(lathe, new MeshBasicMaterial({ map: wrap, side: DoubleSide }));
   jar.add(body);
 
-  // A thin glassy sheen that moves as the jar turns, so it reads as glass rather than a printed tube.
-  // Only on the glass: stop below the lid or paper cover (the widest point in the top part of the outline).
-  const upper = points.filter(point => point.y > 0.1);
-  const coverEdge = upper.reduce((widest, point) => point.x > widest.x ? point : widest, upper[0]);
-  const glass = points.filter(point => point.y < coverEdge.y - 0.12);
-  const sheen = new Mesh(new LatheGeometry(glass, 128), new MeshStandardMaterial({ color: 0x000000, roughness: 0.08, metalness: 0, envMapIntensity: 2.4, transparent: true, blending: AdditiveBlending, depthWrite: false }));
-  sheen.scale.set(1.004, 1, 1.004);
-  jar.add(sheen);
 
   // Lid: the top-view photo, cropped to the lid's own radius.
   const topRadius = points[points.length - 1].x;
