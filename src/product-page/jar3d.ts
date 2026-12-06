@@ -1,7 +1,7 @@
 // A real 3D jar built from the product photos: the jar's outline spun into a lathe, wrapped in a texture made
 // from the front and back photos, with the top-view photo on the lid. Drag to turn it any way, pinch or scroll to zoom.
 import {
-  CanvasTexture, CircleGeometry, Color, DoubleSide, Group, LatheGeometry, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
+  BufferAttribute, CanvasTexture, CircleGeometry, Color, DoubleSide, Group, LatheGeometry, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
   NoToneMapping, PerspectiveCamera, PlaneGeometry, RepeatWrapping, Scene,
   SRGBColorSpace, Texture, TextureLoader, Vector2, WebGLRenderer,
 } from 'three';
@@ -51,20 +51,49 @@ export async function mountJar(stage: HTMLElement, model: JarModel) {
   // so the colours on screen are the photo's colours.
   const body = new Mesh(lathe, new MeshBasicMaterial({ map: wrap, side: DoubleSide }));
   jar.add(body);
+  const widest = model.radius * scale;
+  const topRadius = points[points.length - 1].x;
+
+  // Seen from above, the jar shows the top-view photo: it is projected straight down onto every part of the jar
+  // that faces up (the lid, the paper cover, the shoulders), fading out where the surface turns to the side.
+  if (top) {
+    top.colorSpace = SRGBColorSpace;
+    const overlay = lathe.clone();
+    const position = overlay.getAttribute('position'), normal = overlay.getAttribute('normal');
+    const uv = new Float32Array(position.count * 2), colour = new Float32Array(position.count * 4);
+    for (let i = 0; i < position.count; i++) {
+      uv[i * 2] = 0.5 + position.getX(i) / (2 * widest);
+      uv[i * 2 + 1] = 0.5 - position.getZ(i) / (2 * widest);
+      // the very top of the lathe closes to a point whose normals are unreliable: always covered there
+      const nearTop = position.getY(i) > 0.9 && Math.hypot(position.getX(i), position.getZ(i)) < topRadius * 1.5;
+      const up = nearTop ? 1 : Math.min(1, Math.max(0, (normal.getY(i) - 0.35) / 0.4));
+      colour.set([1, 1, 1, up * up * (3 - 2 * up)], i * 4);
+    }
+    overlay.setAttribute('uv', new BufferAttribute(uv, 2));
+    overlay.setAttribute('color', new BufferAttribute(colour, 4));
+    const coverMaterial = new MeshBasicMaterial({
+      map: top, vertexColors: true, transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    });
+    const cover = new Mesh(overlay, coverMaterial);
+    cover.renderOrder = 1;
+    jar.add(cover);
+  }
 
 
   // Lid: the top-view photo, cropped to the lid's own radius.
-  const topRadius = points[points.length - 1].x;
   const lidMaterial = new MeshBasicMaterial({ color: new Color(model.lid ?? '#f3efe7') });
+  let lidShape = new CircleGeometry(topRadius, 96);
   if (top) {
-    top.colorSpace = SRGBColorSpace;
-    const fraction = Math.min(1, topRadius / (model.radius * scale));
-    top.repeat.set(fraction, fraction);
-    top.offset.set((1 - fraction) / 2, (1 - fraction) / 2);
+    // the lid disc samples the centre of the same photo, through its own UVs, so the shared texture is not offset
+    const fraction = Math.min(1, topRadius / widest);
+    const lidGeometry = new CircleGeometry(topRadius, 96), lidUv = lidGeometry.getAttribute('uv');
+    for (let i = 0; i < lidUv.count; i++) lidUv.setXY(i, 0.5 + (lidUv.getX(i) - 0.5) * fraction, 0.5 + (lidUv.getY(i) - 0.5) * fraction);
+    lidShape = lidGeometry;
     lidMaterial.map = top;
     lidMaterial.color.set(0xffffff);
   }
-  const lid = new Mesh(new CircleGeometry(topRadius, 96), lidMaterial);
+  const lid = new Mesh(lidShape, lidMaterial);
   lid.rotation.x = -Math.PI / 2;
   lid.position.y = 1 - 0.001;
   jar.add(lid);
@@ -85,7 +114,6 @@ export async function mountJar(stage: HTMLElement, model: JarModel) {
   g.fillStyle = gradient;
   g.fillRect(0, 0, 128, 128);
   const shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: new CanvasTexture(shadowCanvas), transparent: true, depthWrite: false }));
-  const widest = model.radius * scale;
   shadow.scale.set(widest * 3.2, widest * 3.2, 1);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = -1.002;
