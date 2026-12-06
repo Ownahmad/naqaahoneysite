@@ -272,6 +272,44 @@ function renderLocal(kind: 'zarqa' | 'delivery') {
   });
 }
 
+// Questions customers ask, answered only with what the shop actually does (checkout, worker/util.ts, Maps).
+const faq: [string, string][] = [
+  ['كيف أطلب من عسل النقاء؟', 'اختار المنتج والحجم من الموقع واضغط «أضف للسلة»، وبعدين افتح السلة واختار توصيل أو استلام من المحل. بنتواصل معك على التلفون لتأكيد الطلب. وبتقدر تطلب كمان على الواتساب 0782307118.'],
+  ['كيف بدفع؟', 'الدفع عند الاستلام: كاش لما يوصلك الطلب، أو لما تستلمه من المحل.'],
+  ['لوين بتوصلوا؟', `بنوصل لكل محافظات الأردن: ${deliveryCities.join('، ')}.`],
+  ['كم أجرة التوصيل؟', 'أجرة التوصيل بتختلف حسب المحافظة، وبنأكدها معك على التلفون قبل ما نبعت الطلب.'],
+  ['بقدر أستلم من المحل؟', `أكيد. اختار «استلام من المحل» بالسلة وحدد اليوم والوقت اللي بناسبك، وتعال على محلنا في ${shop.street}، ${shop.city}.`],
+  ['بقدر أتذوق العسل قبل ما أشتري؟', 'نعم، زورنا بالمحل وتذوّق الأنواع قبل ما تختار.'],
+  ['كيف بعرف إنه عسلكم أصلي؟', 'عسلنا مفحوص مخبريًا، وعليه ختم نقابة النحالين الأردنيين ورمز QR للتتبع.'],
+  ['شو الأحجام المتوفرة؟', 'أنواع العسل متوفرة بالكيلو ونصف الكيلو والوقية (250 غرام). ومنتجات النحل والعناية بالبشرة بعبواتها.'],
+  ['العسل تبلور (جمد)، هل فيه مشكلة؟', 'لا، التبلور طبيعي بمعظم أنواع العسل الأصلي، خصوصًا عسل الجرجير. إذا بدك ترجعه سائل حط العبوة بماي دافي (أقل من 40 درجة) وحرّكه.'],
+  ['كيف بحفظ العسل؟', 'بعبوة مسكرة، بدرجة حرارة الغرفة، بعيد عن الشمس والرطوبة. لا تحطه بالثلاجة، واستعمل معلقة ناشفة.'],
+  ['بقدر أعطي العسل لطفلي الرضيع؟', 'لا، ممنوع العسل قبل عمر السنة. بعد السنة بكميات صغيرة.'],
+];
+
+function renderFaq() {
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map(([question, answer]) => ({ '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer } })),
+  };
+  return articleShell({
+    title: 'أسئلة شائعة: الطلب والتوصيل والدفع | عسل النقاء',
+    description: 'أجوبة أسئلة زباين عسل النقاء: كيف تطلب، الدفع عند الاستلام، التوصيل لكل محافظات الأردن، الاستلام من المحل في الزرقاء، وحفظ العسل.',
+    url: `${site}/faq/`,
+    keywords: ['عسل النقاء', 'طلب عسل اونلاين', 'توصيل عسل الأردن', 'الدفع عند الاستلام عسل'],
+    head: `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`,
+    body: `<main class="article">
+    <article>
+      <nav aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / أسئلة شائعة</nav>
+      <h1>أسئلة شائعة</h1>
+      ${faq.map(([question, answer]) => `<details class="faq"><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`).join('\n      ')}
+      <p>سؤالك مش موجود؟ احكينا على <a href="tel:+962782307118" dir="ltr">0782307118</a>.</p>
+    </article>
+  </main>`,
+  });
+}
+
 // What Google sees on the home page before the app's script runs: the shop, every product with its price and
 // a link to its page, and the articles. The app replaces it as soon as it starts.
 function homeFallback() {
@@ -375,6 +413,8 @@ export function productPages(): Plugin {
         await mkdir(directory, { recursive: true });
         await writeFile(resolve(directory, 'index.html'), renderArticle(article), 'utf8');
       }));
+      await mkdir(resolve(dir, 'faq'), { recursive: true });
+      await writeFile(resolve(dir, 'faq', 'index.html'), renderFaq(), 'utf8');
       for (const kind of ['zarqa', 'delivery'] as const) {
         await mkdir(resolve(dir, kind), { recursive: true });
         await writeFile(resolve(dir, kind, 'index.html'), renderLocal(kind), 'utf8');
@@ -386,7 +426,7 @@ export function productPages(): Plugin {
       await writeFile(homeFile, home
         .replace('</head>', `  <script type="application/ld+json">${JSON.stringify(storeData()).replace(/</g, '\\u003c')}</script>\n  </head>`)
         .replace('<div id="root"></div>', `<div id="root">${homeFallback()}</div>`), 'utf8');
-      const articleEntries = [`  <url><loc>${site}/zarqa/</loc></url>`, `  <url><loc>${site}/delivery/</loc></url>`, `  <url><loc>${site}/articles/</loc></url>`, ...articles.map(article => `  <url><loc>${site + articlePath(article.slug)}</loc><lastmod>${article.published}</lastmod></url>`)].join('\n');
+      const articleEntries = [`  <url><loc>${site}/faq/</loc></url>`, `  <url><loc>${site}/zarqa/</loc></url>`, `  <url><loc>${site}/delivery/</loc></url>`, `  <url><loc>${site}/articles/</loc></url>`, ...articles.map(article => `  <url><loc>${site + articlePath(article.slug)}</loc><lastmod>${article.published}</lastmod></url>`)].join('\n');
       const entries = products.map(product => `  <url>
     <loc>${site + productPath(product.id)}</loc>
     <image:image><image:loc>${escapeHtml(site + (studioShots[product.id] ? `/images/spin/${product.id}-main.webp` : product.image))}</image:loc></image:image>
