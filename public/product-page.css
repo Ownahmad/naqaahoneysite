@@ -70,6 +70,8 @@ main.article { display: block; max-width: 46rem; }
 .article-products a:hover { border-color: #d99a2b; }
 .article-products img { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; border-radius: .7rem; background: #fff; }
 .article-products strong { color: #865309; }
+.cities { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.cities li { padding: .35rem .85rem; border-radius: 999px; background: #fff3dc; border: 1px solid #ecdcc2; font-weight: 700; }
 .article-list { list-style: none; padding: 0; display: grid; gap: .9rem; }
 .article-list a { display: grid; gap: .3rem; padding: 1rem 1.15rem; border: 1px solid #ecdcc2; border-radius: 1rem; background: #fffdf8; color: #2d1b12; text-decoration: none; }
 .article-list a:hover { border-color: #d99a2b; }

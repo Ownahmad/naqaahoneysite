@@ -172,6 +172,120 @@ function articleShell({ title, description, url, keywords, head = '', body }: { 
 </html>`;
 }
 
+// The shop itself, as Google Maps lists it.
+const shop = {
+  name: 'عسل النقاء',
+  street: 'شارع الكرامة',
+  city: 'الزرقاء',
+  plusCode: '33VP+WVQ',
+  lat: 32.0948261,
+  lng: 36.0872206,
+  map: 'https://maps.app.goo.gl/8Sp9F1bWEX5653xN8',
+  sameAs: ['https://www.instagram.com/thepurehoney83', 'https://www.facebook.com/share/19YSRMvwz3/', 'https://maps.app.goo.gl/8Sp9F1bWEX5653xN8'],
+};
+// Governorates the checkout delivers to (worker/util.ts CITIES).
+const deliveryCities = ['عمّان', 'الزرقاء', 'إربد', 'السلط', 'المفرق', 'جرش', 'عجلون', 'مأدبا', 'الكرك', 'الطفيلة', 'معان', 'العقبة'];
+
+const storeData = () => ({
+  '@context': 'https://schema.org',
+  '@type': 'Store',
+  '@id': `${site}/#store`,
+  name: shop.name,
+  alternateName: 'Pure Honey - عسل النقاء',
+  description: 'محل عسل أردني في الزرقاء: عسل طبيعي مفحوص مخبريًا (سدر، جرجير، حبة البركة، حمضيات، مرار، شوكيات)، عكبر، غذاء ملكات النحل وحبوب اللقاح، مع توصيل لكل محافظات الأردن.',
+  url: site,
+  telephone: '+962782307118',
+  image: `${site}/storefront-preview.jpg`,
+  logo: `${site}/images/brand-logo.webp`,
+  priceRange: '3 - 26 JOD',
+  currenciesAccepted: 'JOD',
+  address: { '@type': 'PostalAddress', streetAddress: shop.street, addressLocality: shop.city, addressRegion: shop.city, addressCountry: 'JO' },
+  geo: { '@type': 'GeoCoordinates', latitude: shop.lat, longitude: shop.lng },
+  hasMap: shop.map,
+  areaServed: { '@type': 'Country', name: 'الأردن' },
+  sameAs: shop.sameAs,
+});
+
+function renderLocal(kind: 'zarqa' | 'delivery') {
+  const honey = products.filter(product => product.category === 'honey');
+  const list = `<ul>${honey.map(product => productCard(product.id)).join('')}</ul>`;
+  if (kind === 'zarqa') {
+    return articleShell({
+      title: 'محل عسل في الزرقاء | عسل النقاء - شارع الكرامة',
+      description: 'عسل النقاء محل عسل طبيعي في الزرقاء، شارع الكرامة. عسل سدر، جرجير، حبة البركة، حمضيات ومرار مفحوص مخبريًا، مع عكبر وغذاء ملكات النحل. زورنا وتذوّق قبل ما تشتري.',
+      url: `${site}/zarqa/`,
+      keywords: ['محل عسل في الزرقاء', 'عسل الزرقاء', 'عسل طبيعي الزرقاء', 'محل عسل شارع الكرامة', 'عسل بلدي الزرقاء'],
+      head: `<script type="application/ld+json">${JSON.stringify(storeData()).replace(/</g, '\\u003c')}</script>`,
+      body: `<main class="article">
+    <article>
+      <nav aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / محل الزرقاء</nav>
+      <h1>محل عسل النقاء في الزرقاء</h1>
+      <p class="lead">عسل النقاء محل عسل أردني في الزرقاء، على شارع الكرامة. عندنا أنواع العسل الطبيعي المفحوص مخبريًا ومختوم من نقابة النحالين الأردنيين، ومنتجات النحل، وصابون العسل، ومنتجات ديرمودير للعناية بالبشرة.</p>
+      <h2>العنوان والتواصل</h2>
+      <ul>
+        <li>العنوان: ${shop.street}، ${shop.city}، الأردن (<bdi dir="ltr">${shop.plusCode}</bdi>)</li>
+        <li>التلفون والواتساب: <a href="tel:+962782307118" dir="ltr">0782307118</a></li>
+        <li><a href="${shop.map}" target="_blank" rel="noopener">افتح موقع المحل على خرائط Google</a></li>
+      </ul>
+      <h2>ليش تشتري من محلنا؟</h2>
+      <ul>
+        <li>تقدر تتذوق العسل قبل ما تشتري.</li>
+        <li>عسل مفحوص مخبريًا عليه ختم نقابة النحالين ورمز QR للتتبع.</li>
+        <li>أحجام بالكيلو ونصف الكيلو والوقية.</li>
+        <li>تقدر تطلب من الموقع وتستلم من المحل، أو نوصلك لباب البيت.</li>
+      </ul>
+      <section class="article-products" aria-labelledby="honey-title">
+        <h2 id="honey-title">أنواع العسل عندنا</h2>
+        ${list}
+      </section>
+      <p><a href="/delivery/">توصيل لكل محافظات الأردن ←</a> · <a href="/articles/">مقالات عن العسل</a></p>
+    </article>
+  </main>`,
+    });
+  }
+  return articleShell({
+    title: 'توصيل عسل طبيعي لكل محافظات الأردن | عسل النقاء',
+    description: `اطلب عسل طبيعي أصلي من عسل النقاء ونوصلك لباب البيت في ${deliveryCities.join('، ')}. عسل سدر، جرجير، حبة البركة وأكثر.`,
+    url: `${site}/delivery/`,
+    keywords: ['توصيل عسل', 'توصيل عسل عمان', 'عسل اونلاين الأردن', 'شراء عسل اونلاين', 'توصيل عسل اربد', 'عسل طبيعي توصيل'],
+    head: `<script type="application/ld+json">${JSON.stringify(storeData()).replace(/</g, '\\u003c')}</script>`,
+    body: `<main class="article">
+    <article>
+      <nav aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / التوصيل</nav>
+      <h1>توصيل العسل الطبيعي لكل محافظات الأردن</h1>
+      <p class="lead">من محلنا في الزرقاء نوصل العسل الطبيعي ومنتجات النحل لباب بيتك في كل محافظات المملكة.</p>
+      <h2>المحافظات اللي بنوصلها</h2>
+      <ul class="cities">${deliveryCities.map(city => `<li>${city}</li>`).join('')}</ul>
+      <h2>كيف تطلب؟</h2>
+      <ol>
+        <li>اختار المنتج والحجم من صفحة المنتج واضغط «أضف للسلة».</li>
+        <li>افتح السلة واختار «توصيل»، واكتب محافظتك وعنوانك.</li>
+        <li>بنتواصل معك على التلفون ونوصلك الطلب.</li>
+      </ol>
+      <p>بتحب تستلم بنفسك؟ اختار «استلام من المحل» وتعال على <a href="/zarqa/">محلنا في الزرقاء</a>. وللاستفسار: <a href="tel:+962782307118" dir="ltr">0782307118</a>.</p>
+      <section class="article-products" aria-labelledby="honey-title">
+        <h2 id="honey-title">اطلب الآن</h2>
+        ${list}
+      </section>
+    </article>
+  </main>`,
+  });
+}
+
+// What Google sees on the home page before the app's script runs: the shop, every product with its price and
+// a link to its page, and the articles. The app replaces it as soon as it starts.
+function homeFallback() {
+  const groups: [string, string][] = [['honey', 'أنواع العسل'], ['bee', 'منتجات النحل'], ['dermoder', 'العناية بالبشرة']];
+  const section = ([category, heading]: [string, string]) => `<h2>${heading}</h2><ul>${products.filter(product => product.category === category).map(product => `<li><a href="${productPath(product.id)}">${escapeHtml(product.name.ar)}</a> <span>${product.price} د.أ</span></li>`).join('')}</ul>`;
+  return `<div class="prerender" style="max-width:60rem;margin:auto;padding:2rem 1.25rem;color:#f1dfb5;background:#0b0705;font-family:system-ui,sans-serif;line-height:1.7">
+      <h1>عسل النقاء: محل عسل طبيعي أصلي في الزرقاء، الأردن</h1>
+      <p>عسل طبيعي مفحوص مخبريًا ومختوم من نقابة النحالين الأردنيين: عسل سدر، جرجير، حبة البركة، حمضيات، مرار، شوكيات، وعسل أبيض، مع العكبر وغذاء ملكات النحل وحبوب اللقاح. اطلب من الموقع ونوصلك لكل محافظات الأردن، أو زورنا في ${shop.street}، ${shop.city}. تلفون: 0782307118.</p>
+      ${groups.map(section).join('\n      ')}
+      <h2>مقالات</h2><ul>${articles.map(article => `<li><a href="${articlePath(article.slug)}">${escapeHtml(article.title)}</a></li>`).join('')}</ul>
+      <p><a href="/zarqa/">محلنا في الزرقاء</a> · <a href="/delivery/">التوصيل لكل المحافظات</a></p>
+    </div>`;
+}
+
 function productCard(id: string) {
   const product = products.find(item => item.id === id);
   if (!product) return '';
@@ -261,7 +375,18 @@ export function productPages(): Plugin {
         await mkdir(directory, { recursive: true });
         await writeFile(resolve(directory, 'index.html'), renderArticle(article), 'utf8');
       }));
-      const articleEntries = [`  <url><loc>${site}/articles/</loc></url>`, ...articles.map(article => `  <url><loc>${site + articlePath(article.slug)}</loc><lastmod>${article.published}</lastmod></url>`)].join('\n');
+      for (const kind of ['zarqa', 'delivery'] as const) {
+        await mkdir(resolve(dir, kind), { recursive: true });
+        await writeFile(resolve(dir, kind, 'index.html'), renderLocal(kind), 'utf8');
+      }
+      // Home page: the shop's details for Google, and readable content before the app starts.
+      const homeFile = resolve(dir, 'index.html');
+      const home = await readFile(homeFile, 'utf8');
+      if (!home.includes('<div id="root"></div>')) throw new Error('index.html has no empty #root to fill.');
+      await writeFile(homeFile, home
+        .replace('</head>', `  <script type="application/ld+json">${JSON.stringify(storeData()).replace(/</g, '\\u003c')}</script>\n  </head>`)
+        .replace('<div id="root"></div>', `<div id="root">${homeFallback()}</div>`), 'utf8');
+      const articleEntries = [`  <url><loc>${site}/zarqa/</loc></url>`, `  <url><loc>${site}/delivery/</loc></url>`, `  <url><loc>${site}/articles/</loc></url>`, ...articles.map(article => `  <url><loc>${site + articlePath(article.slug)}</loc><lastmod>${article.published}</lastmod></url>`)].join('\n');
       const entries = products.map(product => `  <url>
     <loc>${site + productPath(product.id)}</loc>
     <image:image><image:loc>${escapeHtml(site + (studioShots[product.id] ? `/images/spin/${product.id}-main.webp` : product.image))}</image:loc></image:image>
