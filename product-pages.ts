@@ -4,6 +4,7 @@ import type { OutputBundle } from 'rollup';
 import type { Plugin } from 'vite';
 import { products, productPath, studioShots, type Product } from './src/products';
 import { productDetails } from './src/product-details';
+import { articles, articlePath, type Article } from './src/articles';
 
 const site = 'https://honeynaqaa.com';
 const phone = '0782307118';
@@ -73,6 +74,12 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
         <ul>${details.benefits.map(benefit => `<li>${escapeHtml(benefit)}</li>`).join('')}</ul>
         <p>${escapeHtml(details.about)}</p>
       </section>` : '';
+  const reading = articles.filter(article => article.products.includes(product.id));
+  const related = reading.length ? `
+      <section class="read-more" aria-labelledby="read-more-title">
+        <h2 id="read-more-title">اقرأ أيضًا</h2>
+        <ul>${reading.map(article => `<li><a href="${articlePath(article.slug)}">${escapeHtml(article.title)}</a></li>`).join('')}</ul>
+      </section>` : '';
   const original = shot ? `
       <figure class="shop-photo">
         <img src="${escapeHtml(largeImage(product.image))}" loading="lazy" decoding="async" alt="تصميم ${name} من عسل النقاء${details ? ': ' + escapeHtml(details.benefits.join('، ')) : ''}">
@@ -119,15 +126,117 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
         </fieldset>
         <button type="submit">أضف للسلة</button>
         <p class="added" data-cart-status hidden role="status"><span data-cart-message></span> <a href="/?cart=open">اذهب للسلة وأكمل الطلب ←</a></p>
-      </form>${benefits}${original}
+      </form>${benefits}${related}${original}
     </div>
   </main>
   <footer>
     <p><strong>عسل النقاء</strong>، محل عسل أردني. للتواصل والاستفسار: <a href="tel:+962${phone.slice(1)}" dir="ltr">${phone}</a></p>
-    <p><a href="/#products">تصفّح كل المنتجات</a></p>
+    <p><a href="/#products">تصفّح كل المنتجات</a> · <a href="/articles/">مقالات عن العسل ومنتجات النحل</a></p>
   </footer>
 </body>
 </html>`;
+}
+
+// Shared page shell for the articles: same header, footer and stylesheet as the product pages.
+function articleShell({ title, description, url, keywords, head = '', body }: { title: string; description: string; url: string; keywords?: string[]; head?: string; body: string }) {
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(description)}">
+  ${keywords ? `<meta name="keywords" content="${escapeHtml(keywords.join('، '))}">` : ''}
+  <link rel="canonical" href="${url}">
+  <link rel="icon" href="/favicon.ico">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="${escapeHtml(title)}">
+  <meta property="og:description" content="${escapeHtml(description)}">
+  <meta property="og:url" content="${url}">
+  <meta property="og:image" content="${site}/images/brand-logo.webp">
+  <meta property="og:locale" content="ar_JO">
+  ${head}
+  <link rel="stylesheet" href="/product-page.css">
+</head>
+<body>
+  <header>
+    <a href="/"><img src="/images/brand-logo.webp" alt="" width="48" height="48">عسل النقاء</a>
+    <a class="to-cart" href="/?cart=open">السلة</a>
+  </header>
+  ${body}
+  <footer>
+    <p><strong>عسل النقاء</strong>، محل عسل أردني. للتواصل والاستفسار: <a href="tel:+962${phone.slice(1)}" dir="ltr">${phone}</a></p>
+    <p><a href="/#products">تصفّح كل المنتجات</a> · <a href="/articles/">كل المقالات</a></p>
+  </footer>
+</body>
+</html>`;
+}
+
+function productCard(id: string) {
+  const product = products.find(item => item.id === id);
+  if (!product) return '';
+  const image = studioShots[id] ? `/catalog-thumbnails/${id}.webp` : largeImage(product.image);
+  return `<li><a href="${productPath(id)}"><img src="${escapeHtml(image)}" alt="" loading="lazy" decoding="async"><span>${escapeHtml(product.name.ar)}</span><strong><bdi>${product.price}</bdi> د.أ</strong></a></li>`;
+}
+
+function renderArticle(article: Article) {
+  const url = site + articlePath(article.slug);
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.title,
+    description: article.description,
+    keywords: article.keywords.join('، '),
+    inLanguage: 'ar',
+    datePublished: article.published,
+    dateModified: article.published,
+    mainEntityOfPage: url,
+    image: `${site}/images/brand-logo.webp`,
+    author: { '@type': 'Organization', name: 'عسل النقاء', url: site },
+    publisher: { '@type': 'Organization', name: 'عسل النقاء', logo: { '@type': 'ImageObject', url: `${site}/images/brand-logo.webp` } },
+  };
+  const sections = article.sections.map(section => `
+      <h2>${escapeHtml(section.heading)}</h2>
+      ${section.paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('\n      ')}
+      ${section.list ? `<ul>${section.list.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}`).join('');
+  const others = articles.filter(other => other.slug !== article.slug);
+  return articleShell({
+    title: `${article.title} | عسل النقاء`,
+    description: article.description,
+    url,
+    keywords: article.keywords,
+    head: `<script type="application/ld+json">${JSON.stringify(structuredData).replace(/</g, '\\u003c')}</script>`,
+    body: `<main class="article">
+    <article>
+      <nav aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / <a href="/articles/">المقالات</a></nav>
+      <h1>${escapeHtml(article.title)}</h1>
+      <p class="lead">${escapeHtml(article.intro)}</p>${sections}
+      <section class="article-products" aria-labelledby="products-title">
+        <h2 id="products-title">منتجات من عسل النقاء</h2>
+        <ul>${article.products.map(productCard).join('')}</ul>
+      </section>
+      <section class="read-more" aria-labelledby="more-title">
+        <h2 id="more-title">مقالات أخرى</h2>
+        <ul>${others.map(other => `<li><a href="${articlePath(other.slug)}">${escapeHtml(other.title)}</a></li>`).join('')}</ul>
+      </section>
+    </article>
+  </main>`,
+  });
+}
+
+function renderArticleIndex() {
+  return articleShell({
+    title: 'مقالات عن العسل ومنتجات النحل | عسل النقاء',
+    description: 'مقالات عسل النقاء: فوائد أنواع العسل، كيف تعرف العسل الأصلي، منتجات النحل، صابون العسل، والعناية بالبشرة.',
+    url: `${site}/articles/`,
+    body: `<main class="article">
+    <article>
+      <nav aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / المقالات</nav>
+      <h1>مقالات عن العسل ومنتجات النحل</h1>
+      <ul class="article-list">${articles.map(article => `<li><a href="${articlePath(article.slug)}"><strong>${escapeHtml(article.title)}</strong><span>${escapeHtml(article.description)}</span></a></li>`).join('')}</ul>
+    </article>
+  </main>`,
+  });
 }
 
 export function productPages(): Plugin {
@@ -145,6 +254,14 @@ export function productPages(): Plugin {
         await mkdir(directory, { recursive: true });
         await writeFile(resolve(directory, 'index.html'), renderProduct(product, script, models[product.id]), 'utf8');
       }));
+      await mkdir(resolve(dir, 'articles'), { recursive: true });
+      await writeFile(resolve(dir, 'articles', 'index.html'), renderArticleIndex(), 'utf8');
+      await Promise.all(articles.map(async article => {
+        const directory = resolve(dir, 'articles', article.slug);
+        await mkdir(directory, { recursive: true });
+        await writeFile(resolve(directory, 'index.html'), renderArticle(article), 'utf8');
+      }));
+      const articleEntries = [`  <url><loc>${site}/articles/</loc></url>`, ...articles.map(article => `  <url><loc>${site + articlePath(article.slug)}</loc><lastmod>${article.published}</lastmod></url>`)].join('\n');
       const entries = products.map(product => `  <url>
     <loc>${site + productPath(product.id)}</loc>
     <image:image><image:loc>${escapeHtml(site + (studioShots[product.id] ? `/images/spin/${product.id}-main.webp` : product.image))}</image:loc></image:image>
@@ -154,6 +271,7 @@ export function productPages(): Plugin {
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url><loc>${site}/</loc></url>
 ${entries}
+${articleEntries}
 </urlset>
 `, 'utf8');
     },
