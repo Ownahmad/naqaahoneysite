@@ -53,6 +53,7 @@ export const productThumbnail = (id: string) => `/catalog-thumbnails/${id}.webp`
 export const studioShots: Record<string, { spin: boolean }> = {
   sidr: { spin: true }, white: { spin: false }, citrus: { spin: true }, marar: { spin: true }, 'black-seed': { spin: true },
   jarjeer: { spin: true }, spring: { spin: true }, 'propolis-liquid': { spin: true }, 'propolis-powder': { spin: true },
+  pollen: { spin: true }, nuts: { spin: true }, 'royal-jelly': { spin: true },
 };
 
 // Bundles from the "offers" section. They go in the cart like products (quantity key "bundle").
