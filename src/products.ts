@@ -26,6 +26,7 @@ export const products: Product[] = [
   { id: 'spring', name: text('عسل أزهار الربيع', 'Spring Blossom Honey'), description: text("عسل ذهبي من رحيق أزهار الربيع الصحراوية، متوفر بثلاثة أوزان.", "Golden honey from desert spring blossom nectar, available in three jar sizes."), price: 22, image: '/images/spring-honey-product.webp', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizes },
   { id: 'white', name: text('عسل أبيض', 'White Honey'), description: text("عسل ناصع كالثلج، ناعم كالقشطة، بحلاوة هادئة تذوب في الفم.", "Snow-white honey with a creamy texture and a mellow sweetness that melts in the mouth."), price: 24, image: '/images/IMG-20260916-WA0010_1789507618319.jpg', category: 'honey', tone: text('فاتح', 'Light'), quantities: honeySizes },
   { id: 'citrus', name: text('عسل الحمضيات', 'Citrus Honey'), description: text("عسل الحمضيات بمذاق لذيذ وراقٍ، متوفر بالكيلو ونصف الكيلو والوقية.", "Citrus honey with a delicate flavor, in 1 kg, 500 g and 250 g jars."), price: 12, image: '/images/citrus-honey-promo.jpg', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizes },
+  { id: 'coriander-parsley', name: text('عسل الكزبرة والبقدونس', 'Coriander & Parsley Honey'), description: text("عسل طبيعي من أزهار الكزبرة والبقدونس، متوفر بالكيلو ونصف الكيلو.", "Natural honey from coriander and parsley flowers, in 1 kg and 500 g jars."), price: 18, image: '/images/spin/coriander-parsley-main.webp', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: [quantities.kilo, quantities.half] },
   { id: 'nuts', name: text('عسل المكسرات', 'Honey with Nuts'), description: text("مزيج غني من العسل الطبيعي والمكسرات الفاخرة، متوفر بثلاثة أوزان.", "A rich blend of natural honey and premium nuts, available in three jar sizes."), price: 14, image: '/images/IMG-20260916-WA0004_1789507618408.jpg', category: 'honey', tone: text('داكن', 'Dark'), quantities: honeySizes },
   { id: 'shoukayat', name: text('عسل الشوكيات', 'Thistle Honey'), description: text("عسل الشوكيات بطعم طبيعي وطابع بري قوي، متوفر بثلاثة أوزان.", "Thistle honey with a bold, wild flavor, available in three jar sizes."), price: 22, image: '/images/IMG-20260916-WA0018_1789507618445.jpg', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizes },
   { id: 'royal-jelly', name: text('غذاء ملكات النحل', 'Royal Jelly'), description: text("غذاء ملكات النحل من عسل النقاء، في عبوة 10 غرامات.", "Pure Honey royal jelly in a 10 g jar."), price: 6, image: '/images/IMG-20260916-WA0009_1789507618253.jpg', category: 'bee', tone: text('١٠ غ', '10 g'), quantities: [q('jar', '١٠ غ', '10 g', 'عبوة', 'Jar')] },
@@ -53,7 +54,7 @@ export const productThumbnail = (id: string) => `/catalog-thumbnails/${id}.webp`
 export const studioShots: Record<string, { spin: boolean }> = {
   sidr: { spin: true }, white: { spin: false }, citrus: { spin: true }, marar: { spin: true }, 'black-seed': { spin: true },
   jarjeer: { spin: true }, spring: { spin: true }, 'propolis-liquid': { spin: true }, 'propolis-powder': { spin: true },
-  pollen: { spin: true }, nuts: { spin: true }, 'royal-jelly': { spin: true },
+  pollen: { spin: true }, nuts: { spin: true }, 'royal-jelly': { spin: true }, 'coriander-parsley': { spin: true },
 };
 
 // Bundles from the "offers" section. They go in the cart like products (quantity key "bundle").
