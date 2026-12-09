@@ -1,5 +1,6 @@
-import { type FormEvent, useMemo, useState } from 'react';
-import { CheckCircle2, LocateFixed, MessageCircle, Store, Truck } from 'lucide-react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, CheckCircle2, LocateFixed, MessageCircle, Store, Truck } from 'lucide-react';
+import { BouncySwitch, buzz, CopyButton } from './button-effects';
 import { api } from './api';
 import { SignIn, useAccount } from './account';
 import { Modal } from '@/components/modal';
@@ -28,7 +29,25 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
   const [error, setError] = useState('');
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [showSignIn, setShowSignIn] = useState(false);
+  const [sent, setSent] = useState(false); // shows the check on the button for a moment before the thank-you screen
+  const [shakes, setShakes] = useState(0);
+  const [missing, setMissing] = useState<string[]>([]);
+  const [saveAddress, setSaveAddress] = useState(true);
+  const formRef = useRef<HTMLFormElement>(null);
   const today = jordanToday();
+  const fail = (message: string) => { setError(message); setShakes(n => n + 1); buzz([20, 50, 20]); };
+
+  // The button stays grey until the required fields are filled, and says which ones are left.
+  const checkMissing = () => {
+    const form = formRef.current;
+    if (!form) return;
+    const names = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[required]')]
+      .filter(field => !field.checkValidity())
+      .map(field => field.closest('label')?.querySelector('span')?.textContent?.trim() || '')
+      .filter(Boolean);
+    setMissing([...new Set(names)]);
+  };
+  useEffect(checkMissing, [mode, addressId, customer]);
 
   const lines = useMemo(() => cart.map(item => ({ item, line: orderLine(item.productId, item.quantityKey)! })).filter(entry => entry.line), [cart]);
   const total = lines.reduce((sum, { item, line }) => sum + line.unitPrice * item.count, 0);
@@ -45,6 +64,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (missing.length) { event.currentTarget.reportValidity(); setShakes(n => n + 1); buzz([20, 50, 20]); return; }
     const form = new FormData(event.currentTarget);
     const saved = mode === 'delivery' && addressId !== 'new' ? addresses.find(a => a.id === addressId) : undefined;
     const body = {
@@ -54,7 +74,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
       city: saved ? saved.city : form.get('city'),
       address: saved ? saved.address : form.get('address'),
       location,
-      saveAddress: !saved && form.get('saveAddress') === 'on',
+      saveAddress: !saved && !!customer && saveAddress,
       addressLabel: form.get('addressLabel'),
       pickupDay: form.get('pickupDay'),
       pickupTime: form.get('pickupTime') || undefined,
@@ -65,7 +85,9 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
     setBusy(true); setError('');
     const res = await api<{ number: number; code: string; total: number }>('/orders', { body });
     setBusy(false);
-    if (!res.ok) return setError(res.error);
+    if (!res.ok) return fail(res.error);
+    setSent(true); buzz(25);
+    await new Promise(resolve => window.setTimeout(resolve, 650));
     const where = mode === 'delivery' ? `توصيل: ${body.city}، ${body.address}` : `استلام من المحل: ${body.pickupDay}${body.pickupTime ? '، ' + body.pickupTime : ''}`;
     const summary = [
       `السلام عليكم، هذا طلبي من موقع عسل النقاء رقم #${res.number}`,
@@ -91,6 +113,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
           <p className="nq-done-number">{t(text('رقم الطلب', 'Order number'))} <strong>#{placed.number}</strong></p>
           <p className="nq-muted">{t(text('وصلنا طلبك وبنتواصل معك قريبًا لتأكيده. الدفع عند الاستلام.', 'We have your order and will contact you shortly to confirm it. Payment on delivery or pickup.'))}</p>
           <a className="nq-primary focus-ring" href={`/order/${placed.code}`}>{t(text('تابع حالة الطلب', 'Track your order'))}</a>
+          <CopyButton className="nq-copy-wide" text={`${window.location.origin}/order/${placed.code}`} label={t(text('انسخ رابط المتابعة', 'Copy tracking link'))} copiedLabel={t(text('تم نسخ الرابط', 'Link copied'))} />
           <a className="nq-whatsapp focus-ring" href={whatsappHref(placed.summary)}><MessageCircle size={18} aria-hidden="true" />{t(text('ابعت نسخة من الطلب على واتساب', 'Send a copy on WhatsApp'))}</a>
           <button type="button" className="nq-link focus-ring" onClick={onClose}>{t(text('رجوع للمتجر', 'Back to the shop'))}</button>
         </div>
@@ -111,7 +134,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
 
   return (
     <Modal title={t(text('إتمام الطلب', 'Checkout'))} onClose={onClose} wide>
-      <form className="nq-stack" onSubmit={submit} dir={dir} noValidate={false}>
+      <form ref={formRef} className="nq-stack" onSubmit={submit} onInput={checkMissing} onChange={checkMissing} dir={dir} noValidate>
         {!customer && (
           <div className="nq-card nq-signin-hint">
             {showSignIn ? <SignIn compact onDone={() => setShowSignIn(false)} /> : <>
@@ -150,7 +173,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
             </label>
             <label className="nq-field"><span>{t(text('العنوان بالتفصيل', 'Full address'))}</span><textarea name="address" rows={2} required minLength={5} maxLength={300} placeholder={t(text('المنطقة، الشارع، رقم البناية، علامة مميزة', 'Area, street, building number, a landmark'))} /></label>
             {customer && <div className="nq-grid-2 nq-save-address">
-              <label className="nq-check"><input type="checkbox" name="saveAddress" defaultChecked /><span>{t(text('احفظ العنوان بحسابي', 'Save this address'))}</span></label>
+              <div className="nq-check"><BouncySwitch on={saveAddress} onToggle={() => setSaveAddress(v => !v)} label={t(text('احفظ العنوان بحسابي', 'Save this address'))} /><span>{t(text('احفظ العنوان بحسابي', 'Save this address'))}</span></div>
               <input name="addressLabel" maxLength={30} placeholder={t(text('اسم العنوان (البيت، الشغل)', 'Label (home, work)'))} aria-label={t(text('اسم العنوان', 'Address label'))} />
             </div>}
           </>}
@@ -176,8 +199,13 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
           <p className="nq-muted">{mode === 'delivery' ? t(text('الدفع عند الاستلام. أجرة التوصيل بنأكدها معك بالتلفون.', 'Cash on delivery. We confirm the delivery fee with you by phone.')) : t(text('الدفع بالمحل عند الاستلام.', 'Pay at the shop when you pick it up.'))}</p>
         </div>
 
-        {error && <p className="nq-error" role="alert">{error}</p>}
-        <button type="submit" className="nq-primary focus-ring" disabled={busy || lines.length === 0}>{busy ? t(text('جاري إرسال الطلب…', 'Sending your order…')) : t(text('أكّد الطلب', 'Place order'))}</button>
+        {error && <p key={shakes} className="nq-error shake" role="alert">{error}</p>}
+        <button key={'b' + shakes} type="submit" aria-disabled={missing.length > 0 || undefined} className={`nq-primary focus-ring ${sent ? 'btn-done' : ''} ${shakes ? 'shake' : ''}`} disabled={busy || sent || lines.length === 0}>
+          {sent ? <>{t(text('وصل طلبك', 'Order sent'))} <Check size={20} className="btn-check" aria-hidden="true" /></>
+            : busy ? <><span className="btn-spinner" aria-hidden="true" />{t(text('جاري إرسال الطلب…', 'Sending your order…'))}</>
+            : t(text('أكّد الطلب', 'Place order'))}
+        </button>
+        {missing.length > 0 && !busy && <p className="btn-why" aria-live="polite">{t(text('عبّي أول: ', 'Still needed: '))}{missing.join('، ')}</p>}
       </form>
     </Modal>
   );

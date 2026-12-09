@@ -3,6 +3,7 @@ import { LogOut, MapPin, Package, Trash2, User } from 'lucide-react';
 import { api, type Address, type Customer, type OrderItem, type OrderStatus, type ShopConfig, statusLabel } from './api';
 import { Modal } from '@/components/modal';
 import { text, useI18n } from '@/i18n';
+import { shakeElement } from './button-effects';
 
 /* ---------------- Account state shared by the header, checkout and the account window ---------------- */
 
@@ -115,6 +116,7 @@ export function SignIn({ onDone, compact = false }: { onDone?: () => void; compa
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -122,7 +124,7 @@ export function SignIn({ onDone, compact = false }: { onDone?: () => void; compa
     const body = { name: form.get('name'), phone: form.get('phone'), password: form.get('password') };
     const res = await api<{ customer: Customer; addresses: Address[] }>(mode === 'login' ? '/account/login' : '/account/register', { body });
     setBusy(false);
-    if (!res.ok) return setError(res.error);
+    if (!res.ok) { setError(res.error); shakeElement(formRef.current); return; }
     setSession(res.customer, res.addresses);
     onDone?.();
   };
@@ -141,7 +143,7 @@ export function SignIn({ onDone, compact = false }: { onDone?: () => void; compa
         <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => { setMode('login'); setError(''); }}>{t(text('دخول', 'Sign in'))}</button>
         <button type="button" role="tab" aria-selected={mode === 'register'} onClick={() => { setMode('register'); setError(''); }}>{t(text('حساب جديد', 'Create account'))}</button>
       </div>
-      <form className="nq-stack" onSubmit={submit}>
+      <form ref={formRef} className="nq-stack" onSubmit={submit}>
         {mode === 'register' && <label className="nq-field"><span>{t(text('الاسم', 'Name'))}</span><input name="name" autoComplete="name" required minLength={2} maxLength={60} /></label>}
         <label className="nq-field"><span>{t(text('رقم الموبايل', 'Mobile number'))}</span><input name="phone" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" placeholder="07XXXXXXXX" required /></label>
         <label className="nq-field"><span>{t(text('كلمة السر', 'Password'))}</span><input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={6} maxLength={100} /></label>

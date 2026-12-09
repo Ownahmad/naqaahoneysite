@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, BellOff, LogOut, MapPin, MessageCircle, Phone, RefreshCw, Store, Truck, User } from 'lucide-react';
 import { api, type OrderItem, type OrderStatus } from '@/api';
+import { BouncySwitch, HoldToConfirm, shakeElement } from '../button-effects';
 import './admin.css';
 
 type AdminOrder = {
@@ -74,16 +75,17 @@ export default function AdminPage() {
 function Login({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true); setError('');
     const res = await api('/admin/login', { body: { password: new FormData(event.currentTarget).get('password') } });
     setBusy(false);
-    if (res.ok) onDone(); else setError(res.error);
+    if (res.ok) onDone(); else { setError(res.error); shakeElement(formRef.current); }
   };
   return (
     <div className="nqa" dir="rtl">
-      <form className="nqa-login" onSubmit={submit}>
+      <form ref={formRef} className="nqa-login" onSubmit={submit}>
         <img src="/images/brand-logo.webp" alt="" width="72" height="72" />
         <h1>لوحة تحكم عسل النقاء</h1>
         <label><span>كلمة السر</span><input name="password" type="password" autoComplete="current-password" required autoFocus /></label>
@@ -133,7 +135,6 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   }, [data]);
 
   const setStatus = async (order: AdminOrder, status: OrderStatus) => {
-    if (status === 'cancelled' && !window.confirm(`إلغاء الطلب #${order.number}؟`)) return;
     setBusyId(order.id);
     const res = await api('/admin/orders/' + order.id, { method: 'PATCH', body: { status } });
     setBusyId(null);
@@ -166,9 +167,10 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         <div><span>طلبات اليوم</span><strong>{data?.today.orders ?? '–'}</strong></div>
         <div><span>مبيعات اليوم</span><strong>{data ? jd(data.today.total) : '–'}</strong></div>
         <div><span>بانتظارك</span><strong>{data?.counts.new ?? 0}</strong></div>
-        <button type="button" className={`nqa-accepting${data?.accepting ? ' is-on' : ''}`} onClick={toggleAccepting} aria-pressed={!!data?.accepting}>
-          <span>الطلب أونلاين</span><strong>{data?.accepting ? 'شغّال' : 'موقّف'}</strong>
-        </button>
+        <div className={`nqa-accepting${data?.accepting ? ' is-on' : ''}`}>
+          <span>الطلب أونلاين</span>
+          <div className="nqa-accepting-row"><strong>{data?.accepting ? 'شغّال' : 'موقّف'}</strong><BouncySwitch on={!!data?.accepting} onToggle={toggleAccepting} label="الطلب أونلاين" disabled={!data} /></div>
+        </div>
       </section>
 
       <PushCard push={push} />
@@ -211,8 +213,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 <div className="nqa-order-foot">
                   <strong>{jd(order.total)} <small className="nqa-muted">({count} قطعة)</small></strong>
                   <div className="nqa-buttons">
-                    {next && <button type="button" className="nqa-next" disabled={busyId === order.id} onClick={() => setStatus(order, next.to)}>{order.mode === 'pickup' ? next.pickup : next.delivery}</button>}
-                    {order.status !== 'cancelled' && order.status !== 'done' && <button type="button" className="nqa-cancel" disabled={busyId === order.id} onClick={() => setStatus(order, 'cancelled')}>إلغاء</button>}
+                    {next && <button type="button" className="nqa-next" disabled={busyId === order.id} onClick={() => setStatus(order, next.to)}>{busyId === order.id && <span className="btn-spinner" aria-hidden="true" />}{order.mode === 'pickup' ? next.pickup : next.delivery}</button>}
+                    {order.status !== 'cancelled' && order.status !== 'done' && <HoldToConfirm className="nqa-cancel" disabled={busyId === order.id} onConfirm={() => setStatus(order, 'cancelled')}>اضغط مطوّل للإلغاء</HoldToConfirm>}
                     {(order.status === 'cancelled' || order.status === 'done') && <button type="button" className="nqa-cancel" disabled={busyId === order.id} onClick={() => setStatus(order, 'new')}>رجّعه جديد</button>}
                   </div>
                 </div>

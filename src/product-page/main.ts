@@ -60,5 +60,49 @@ function setupJar() {
   } else start();
 }
 
+/** The "+" button opens three actions: ask on WhatsApp, call the shop, share the product. */
+function setupSpeedDial() {
+  const dial = document.querySelector<HTMLElement>('[data-speed-dial]');
+  if (!dial) return;
+  const toggle = dial.querySelector<HTMLButtonElement>('.speed-toggle')!;
+  const list = dial.querySelector<HTMLElement>('.speed-actions')!;
+  const set = (open: boolean) => {
+    toggle.setAttribute('aria-expanded', String(open));
+    dial.classList.toggle('is-open', open);
+    if (open) list.hidden = false;
+    else window.setTimeout(() => { if (!dial.classList.contains('is-open')) list.hidden = true; }, 250);
+  };
+  toggle.addEventListener('click', () => { try { navigator.vibrate?.(8); } catch { /* unsupported */ } set(!dial.classList.contains('is-open')); });
+  document.addEventListener('click', event => { if (!dial.contains(event.target as Node)) set(false); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') set(false); });
+  const share = dial.querySelector<HTMLButtonElement>('[data-share]')!;
+  const label = share.querySelector<HTMLElement>('[data-share-label]')!;
+  share.addEventListener('click', async () => {
+    const { url = location.href, title = document.title } = share.dataset;
+    if (navigator.share) { try { await navigator.share({ title, url }); } catch { /* closed */ } return; }
+    try { await navigator.clipboard.writeText(url); } catch { return; }
+    label.textContent = 'تم نسخ الرابط ✓';
+    share.classList.add('is-copied');
+    window.setTimeout(() => { label.textContent = 'شارك المنتج'; share.classList.remove('is-copied'); }, 1600);
+  });
+}
+
+/** Add to cart: a short spinner, then a check, then back. */
+function setupAddButton() {
+  const button = document.querySelector<HTMLButtonElement>('[data-add-to-cart] button[type="submit"]');
+  if (!button) return;
+  const original = button.textContent;
+  button.closest('form')!.addEventListener('submit', () => {
+    try { navigator.vibrate?.(12); } catch { /* unsupported */ }
+    button.classList.add('is-busy'); button.textContent = '';
+    window.setTimeout(() => {
+      button.classList.replace('is-busy', 'is-done'); button.textContent = 'انضاف للسلة ✓';
+      window.setTimeout(() => { button.classList.remove('is-done'); button.textContent = original; }, 1300);
+    }, 350);
+  });
+}
+
 setupCart();
+setupAddButton();
+setupSpeedDial();
 setupJar();

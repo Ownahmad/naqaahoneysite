@@ -1,28 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Facebook, HelpCircle, Instagram, LayoutGrid, MapPin, MessageCircle, Search, ShoppingCart, Truck, X } from 'lucide-react';
+import { BookOpen, Facebook, HelpCircle, Instagram, Menu, MapPin, MessageCircle, Phone, Search, ShoppingCart, Truck, X } from 'lucide-react';
 import { text, useI18n } from '@/i18n';
 import { productPath, productThumbnail, products, studioShots } from './products';
+import { buzz, CopyButton } from './button-effects';
 import './mobile-nav.css';
 
 type Localized = ReturnType<typeof text>;
 export type DockLink = { href: string; label: Localized; onSelect?: () => void };
-
-/** True while the visitor is scrolling down the page (past the header), so the dock can shrink out of the way. */
-function useScrollingDown() {
-  const [down, setDown] = useState(false);
-  useEffect(() => {
-    let last = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      if (Math.abs(y - last) < 8) return;
-      setDown(y > last && y > 160); // React skips the render when the value is unchanged
-      last = y;
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-  return down;
-}
 
 /** Arabic search folding: ignore harakat, alef forms, ta marbuta/ha and alef maqsura/ya, so "عسل السدر" finds "عسل سِدر". */
 const fold = (value: string) => value.toLowerCase()
@@ -82,64 +66,71 @@ function SearchSheet({ close }: { close: () => void }) {
  * Phone-only bottom bar: a floating pill that shrinks while scrolling down, grows into the full menu,
  * and keeps search, WhatsApp and the cart under the thumb. Desktop keeps the header and floating cart.
  */
-export function MobileDock({ links, cartCount, cartBump, openCart, whatsappHref, facebookUrl, instagramUrl, mapUrl }: { links: DockLink[]; cartCount: number; cartBump: number; openCart: () => void; whatsappHref: string; facebookUrl: string; instagramUrl: string; mapUrl: string }) {
+export function MobileDock({ links, cartCount, cartBump, openCart, whatsappHref, facebookUrl, instagramUrl, mapUrl, phone }: { links: DockLink[]; cartCount: number; cartBump: number; openCart: () => void; whatsappHref: string; facebookUrl: string; instagramUrl: string; mapUrl: string; phone: string }) {
   const { t, dir } = useI18n();
-  const scrollingDown = useScrollingDown();
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
-  const [tapped, setTapped] = useState<{ key: string; n: number }>({ key: '', n: 0 });
-  const tap = (key: string) => setTapped(current => ({ key, n: current.n + 1 }));
-  const iconClass = (key: string) => tapped.key === key ? 'dock-icon dock-icon-tapped' : 'dock-icon';
-  const compact = scrollingDown && !menu;
+  const [order, setOrder] = useState(false);
   useEffect(() => {
-    if (!menu) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenu(false); };
+    if (!menu && !order) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') { setMenu(false); setOrder(false); } };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [menu]);
+  }, [menu, order]);
   const extras: DockLink[] = [
     { href: '/articles/', label: text('مقالات عن العسل', 'Honey articles') },
     { href: '/delivery/', label: text('التوصيل لكل المحافظات', 'Delivery across Jordan') },
     { href: '/faq/', label: text('أسئلة شائعة', 'FAQ') },
   ];
   const extraIcons = [BookOpen, Truck, HelpCircle];
-  const item = 'focus-ring flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-bold leading-none';
+  const item = 'dock-item focus-ring';
   return (
     <>
       {search && <SearchSheet close={() => setSearch(false)} />}
-      {menu && <div className="fixed inset-0 z-40 bg-[rgb(20_12_4/.45)] backdrop-blur-[2px] md:hidden" onClick={() => setMenu(false)} aria-hidden="true" />}
-      <div dir={dir} className={`mobile-dock fixed inset-x-3 z-40 md:hidden ${compact ? 'mobile-dock-compact' : ''} ${menu ? 'mobile-dock-open' : ''}`}>
-        <nav className="mobile-dock-shell mx-auto max-w-md overflow-hidden border border-[#d69b39]/30 bg-[#1b130b]/95 text-[#f4dca4] shadow-[0_12px_32px_rgba(40,25,8,.35)] backdrop-blur-md" aria-label={t(text('تنقل سريع', 'Quick navigation'))}>
-          {/* The menu grows up out of the bar instead of covering the page. */}
+      {(menu || order) && <div className="fixed inset-0 z-40 bg-[rgb(20_12_4/.5)] md:hidden" onClick={() => { setMenu(false); setOrder(false); }} aria-hidden="true" />}
+      <div dir={dir} className={`mobile-dock fixed inset-x-0 bottom-0 z-40 md:hidden ${menu ? 'mobile-dock-open' : ''}`}>
+        <nav className="mobile-dock-shell" aria-label={t(text('تنقل سريع', 'Quick navigation'))}>
+          {/* The menu opens upward out of the bar instead of covering the page. */}
           <div className="mobile-dock-menu" aria-hidden={!menu} inert={!menu}><div>
-            <div><div className="grid grid-cols-2 gap-1.5 p-3 pb-1">
-              {links.map(link => <a key={link.href + t(link.label)} href={link.href} onClick={() => { link.onSelect?.(); setMenu(false); }} className="focus-ring rounded-2xl bg-white/5 px-3 py-3 text-sm font-bold active:bg-white/10">{t(link.label)}</a>)}
-              {extras.map((link, index) => { const Icon = extraIcons[index]; return <a key={link.href} href={link.href} className="focus-ring flex items-center gap-2 rounded-2xl bg-white/5 px-3 py-3 text-sm font-bold active:bg-white/10"><Icon size={16} className="shrink-0 text-[#e4b95f]" aria-hidden="true" />{t(link.label)}</a>; })}
-            </div></div>
-            <div><div className="flex items-center justify-center gap-2 px-3 pb-2 pt-1">
-              <a href={facebookUrl} target="_blank" rel="noreferrer" aria-label="Facebook" className="focus-ring grid h-10 w-10 place-items-center rounded-full bg-[#1877f2] text-white"><Facebook size={18} /></a>
-              <a href={instagramUrl} target="_blank" rel="noreferrer" aria-label="Instagram" className="focus-ring grid h-10 w-10 place-items-center rounded-full bg-gradient-to-tr from-[#f9a03f] via-[#e1306c] to-[#833ab4] text-white"><Instagram size={18} /></a>
-              <a href={mapUrl} target="_blank" rel="noreferrer" className="focus-ring flex h-10 items-center gap-1.5 rounded-full bg-[#ea4335] px-4 text-sm font-bold text-white"><MapPin size={16} />{t(text('موقع المحل', 'Shop location'))}</a>
-            </div></div></div>
-          </div>
-          <div className="mobile-dock-bar grid grid-cols-5 items-center">
-            <button type="button" onClick={() => { tap('menu'); setMenu(open => !open); }} aria-expanded={menu} aria-label={t(menu ? text('إغلاق القائمة', 'Close menu') : text('القائمة', 'Menu'))} className={item}>
-              <span key={tapped.key === 'menu' ? tapped.n : 'menu'} className={iconClass('menu')}>{menu ? <X size={21} /> : <LayoutGrid size={21} />}</span><span className="dock-label">{t(text('القائمة', 'Menu'))}</span>
+            <ul className="dock-menu-list">
+              {links.map(link => <li key={link.href + t(link.label)}><a href={link.href} onClick={() => { link.onSelect?.(); setMenu(false); }} className="focus-ring">{t(link.label)}</a></li>)}
+              {extras.map((link, index) => { const Icon = extraIcons[index]; return <li key={link.href}><a href={link.href} className="focus-ring"><Icon size={17} aria-hidden="true" />{t(link.label)}</a></li>; })}
+            </ul>
+            <div className="dock-menu-social">
+              <CopyButton className="dock-copy" text={phone} label={t(text(`انسخ رقم المحل ${phone}`, `Copy shop number ${phone}`))} copiedLabel={t(text('تم نسخ الرقم', 'Number copied'))} />
+              <a href={mapUrl} target="_blank" rel="noreferrer" className="focus-ring"><MapPin size={16} aria-hidden="true" />{t(text('موقع المحل', 'Shop location'))}</a>
+              <a href={facebookUrl} target="_blank" rel="noreferrer" className="focus-ring"><Facebook size={16} aria-hidden="true" />{t(text('فيسبوك', 'Facebook'))}</a>
+              <a href={instagramUrl} target="_blank" rel="noreferrer" className="focus-ring"><Instagram size={16} aria-hidden="true" />{t(text('إنستجرام', 'Instagram'))}</a>
+            </div>
+          </div></div>
+          <div className="mobile-dock-bar">
+            <button type="button" onClick={() => { setOrder(false); setMenu(open => !open); }} aria-expanded={menu} className={item}>
+              {menu ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}<span>{t(menu ? text('إغلاق', 'Close') : text('القائمة', 'Menu'))}</span>
             </button>
-            <button type="button" onClick={() => { tap('search'); setMenu(false); setSearch(true); }} aria-label={t(text('ابحث عن منتج', 'Search products'))} className={item}>
-              <span key={tapped.key === 'search' ? tapped.n : 'search'} className={iconClass('search')}><Search size={21} /></span><span className="dock-label">{t(text('بحث', 'Search'))}</span>
+            <button type="button" onClick={() => { setMenu(false); setOrder(false); setSearch(true); }} className={item}>
+              <Search size={22} aria-hidden="true" /><span>{t(text('بحث', 'Search'))}</span>
             </button>
-            <a href={whatsappHref} onClick={() => tap('wa')} aria-label="WhatsApp" className={`${item} mobile-dock-whatsapp`}>
-              <span key={tapped.key === 'wa' ? tapped.n : 'wa'} className={`${iconClass('wa')} grid place-items-center rounded-full bg-[#25d366] text-white`}><MessageCircle size={22} /></span><span className="dock-label">{t(text('اطلب', 'Order'))}</span>
+            <a href="#products" onClick={() => { setMenu(false); setOrder(false); }} className={item}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3h8M9 3v2.5C6.5 6.5 5 8.6 5 11v7a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-7c0-2.4-1.5-4.5-4-5.5V3" /><path d="M5 13h14" /></svg><span>{t(text('المنتجات', 'Products'))}</span>
             </a>
-            <a href="#products" onClick={() => { tap('products'); setMenu(false); }} className={item}>
-              <span key={tapped.key === 'products' ? tapped.n : 'products'} className={iconClass('products')}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3h8M9 3v2.5C6.5 6.5 5 8.6 5 11v7a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-7c0-2.4-1.5-4.5-4-5.5V3" /><path d="M5 13h14" /></svg></span><span className="dock-label">{t(text('المنتجات', 'Products'))}</span>
-            </a>
-            <button type="button" onClick={() => { tap('cart'); setMenu(false); openCart(); }} aria-label={t(text('افتح السلة', 'Open cart'))} className={item}>
-              <span key={`${tapped.key === 'cart' ? tapped.n : 'cart'}-${cartBump}`} className={`${iconClass('cart')}${cartBump ? ' dock-icon-tapped' : ''} relative`}>
-                <ShoppingCart size={21} />
-                {cartCount > 0 && <span className="absolute -end-2.5 -top-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#e4b95f] px-1 text-[10px] font-extrabold text-black" dir="ltr">{cartCount}</span>}
-              </span><span className="dock-label">{t(text('السلة', 'Cart'))}</span>
+            <div className="dock-order">
+              {/* Three ways to order open upward out of the button. */}
+              <ul className={`dock-order-actions ${order ? 'is-open' : ''}`} id="dock-order-actions" inert={!order}>
+                <li><a href={whatsappHref} className="focus-ring"><MessageCircle size={18} aria-hidden="true" />{t(text('اطلب على واتساب', 'Order on WhatsApp'))}</a></li>
+                <li><a href={`tel:+962${phone.slice(1)}`} className="focus-ring"><Phone size={18} aria-hidden="true" />{t(text('اتصل بالمحل', 'Call the shop'))}</a></li>
+                <li><a href={mapUrl} target="_blank" rel="noreferrer" className="focus-ring"><MapPin size={18} aria-hidden="true" />{t(text('اتجاهات للمحل', 'Directions'))}</a></li>
+              </ul>
+              <button type="button" onClick={() => { buzz(8); setMenu(false); setOrder(open => !open); }} aria-expanded={order} aria-controls="dock-order-actions" className={`${item} dock-whatsapp`}>
+                {order ? <X size={22} aria-hidden="true" /> : <MessageCircle size={22} aria-hidden="true" />}<span>{t(text('اطلب', 'Order'))}</span>
+              </button>
+            </div>
+            {/* The cart is a honeycomb cell that fills with honey once something is in it. */}
+            <button type="button" onClick={() => { setMenu(false); setOrder(false); openCart(); }} aria-label={`${t(text('السلة', 'Cart'))}: ${cartCount}`} className={`${item} dock-cart ${cartCount ? 'has-items' : ''}`}>
+              <span key={cartBump} className={`dock-cell ${cartBump ? 'is-filling' : ''}`} aria-hidden="true">
+                <svg viewBox="0 0 40 44"><path d="M20 2 37 11.5v21L20 42 3 32.5v-21Z" /></svg>
+                <b dir="ltr">{cartCount || <ShoppingCart size={16} />}</b>
+              </span>
+              <span>{t(text('السلة', 'Cart'))}</span>
             </button>
           </div>
         </nav>

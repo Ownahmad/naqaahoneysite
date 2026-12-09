@@ -99,3 +99,5 @@
 .nq-steps li.is-done:not(:last-child)::after { background: var(--nq-green); }
 .nq-steps li.is-current { color: var(--nq-ink); font-size: 1.05rem; }
 .nq-steps li.is-current .nq-step-dot { border-color: var(--nq-gold); background: #fff3dc; color: var(--nq-price); }
+.nq-copy-wide { width: 100%; }
+.nq-primary .btn-spinner { margin-inline-end: 2px; }

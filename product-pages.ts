@@ -57,7 +57,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
   const modelJson = model ? JSON.stringify({
     height: model.height, radius: model.radius, profile: model.profile,
     wrap: `/models/${product.id}-wrap.webp`, ...(model.top ? { top: `/models/${product.id}-top.webp` } : {}),
-  }) : '';
+  }).replace(/</g, '\\u003c') : '';
 
   const viewer = model
     ? `<figure class="jar" data-jar>
@@ -133,6 +133,14 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
     <p><strong>عسل النقاء</strong>، محل عسل أردني. للتواصل والاستفسار: <a href="tel:+962${phone.slice(1)}" dir="ltr">${phone}</a></p>
     <p><a href="/#products">تصفّح كل المنتجات</a> · <a href="/articles/">مقالات عن العسل ومنتجات النحل</a></p>
   </footer>
+  <div class="speed-dial" data-speed-dial>
+    <ul class="speed-actions" id="speed-actions" hidden>
+      <li><a class="speed-whatsapp" href="whatsapp://send?phone=962${phone.slice(1)}&amp;text=${encodeURIComponent(`السلام عليكم، بدي أسأل عن ${product.name.ar}: ${url}`)}"><span>اسأل عنه على واتساب</span><b aria-hidden="true">💬</b></a></li>
+      <li><a href="tel:+962${phone.slice(1)}"><span>اتصل بالمحل</span><b aria-hidden="true">📞</b></a></li>
+      <li><button type="button" data-share data-url="${url}" data-title="${name}"><span data-share-label>شارك المنتج</span><b aria-hidden="true">↗</b></button></li>
+    </ul>
+    <button type="button" class="speed-toggle" aria-expanded="false" aria-controls="speed-actions" aria-label="خيارات أكثر">+</button>
+  </div>
 </body>
 </html>`;
 }
@@ -401,8 +409,36 @@ function renderArticleIndex() {
   });
 }
 
-export function productPages(): Plugin {
+/** The same static pages during local development (npm run dev), built fresh on every request. */
+function devPages(): Plugin {
   return {
+    name: 'product-pages-dev',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const path = (req.url ?? '').split('?')[0].replace(/\/?$/, '/');
+        let html: string | undefined;
+        const product = products.find(item => productPath(item.id) === path);
+        if (product) {
+          const models: Record<string, ModelEntry> = JSON.parse(await readFile(resolve(import.meta.dirname, 'public/models/models.json'), 'utf8'));
+          html = renderProduct(product, '/src/product-page/main.ts', models[product.id]);
+        } else if (path === '/articles/') html = renderArticleIndex();
+        else if (path === '/faq/') html = renderFaq();
+        else if (path === '/zarqa/' || path === '/delivery/') html = renderLocal(path === '/zarqa/' ? 'zarqa' : 'delivery');
+        else {
+          const article = articles.find(item => articlePath(item.slug) === path);
+          if (article) html = renderArticle(article);
+        }
+        if (!html) return next();
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(await server.transformIndexHtml(path, html));
+      });
+    },
+  };
+}
+
+export function productPages(): Plugin[] {
+  return [devPages(), {
     name: 'product-pages',
     apply: 'build',
     async writeBundle({ dir }, bundle: OutputBundle) {
@@ -433,6 +469,8 @@ export function productPages(): Plugin {
       const homeFile = resolve(dir, 'index.html');
       const home = await readFile(homeFile, 'utf8');
       if (!home.includes('<div id="root"></div>')) throw new Error('index.html has no empty #root to fill.');
+      // Unknown addresses get the app (which shows its own 'page not found') with a real 404 status.
+      await writeFile(resolve(dir, '404.html'), home, 'utf8');
       await writeFile(homeFile, home
         .replace('</head>', `  <script type="application/ld+json">${JSON.stringify(storeData()).replace(/</g, '\\u003c')}</script>\n  </head>`)
         .replace('<div id="root"></div>', `<div id="root">${homeFallback()}</div>`), 'utf8');
@@ -450,6 +488,6 @@ ${articleEntries}
 </urlset>
 `, 'utf8');
     },
-  };
+  }];
 }
 

@@ -79,7 +79,8 @@ async function createOrder({ request, env, ctx, url }: Ctx) {
     const id = String(it?.id ?? ''), key = String(it?.key ?? ''), qty = Math.floor(Number(it?.qty));
     // Name, size and price come from our catalog, never from the browser.
     const line = orderLine(id, key);
-    if (!line || seen.has(id + '|' + key) || !(qty >= 1 && qty <= 99)) return fail(400, 'في منتج بالسلة مش موجود بالمحل. حدّث الصفحة وجرّب.');
+    if (!line || seen.has(id + '|' + key)) return fail(400, 'في منتج بالسلة مش موجود بالمحل. حدّث الصفحة وجرّب.');
+    if (!(qty >= 1 && qty <= 99)) return fail(400, 'الكمية من كل منتج لازم تكون بين ١ و٩٩. للكميات الكبيرة احكينا على واتساب.');
     seen.add(id + '|' + key);
     items.push({ id, key, name: line.name.ar, size: key === BUNDLE_KEY ? 'بكج' : line.size.ar, qty, price: line.unitPrice });
   }
@@ -91,6 +92,12 @@ async function createOrder({ request, env, ctx, url }: Ctx) {
   const recent = await env.DB.prepare(
     'SELECT (SELECT COUNT(*) FROM orders WHERE phone = ?1 AND created_at > ?3) AS byPhone, (SELECT COUNT(*) FROM orders WHERE ip_hash = ?2 AND created_at > ?3) AS byIp',
   ).bind(phone, ipHash, since).first<{ byPhone: number; byIp: number }>();
+  // The counts above can't stop many orders sent at the same moment, so the network also takes a
+  // counted slot first (one atomic step), and the phone number can't be used to get around it.
+  if (!(await hit(env.DB, 'ord:' + ipHash, 20, 10 * 60000))) {
+    await suspicious(request, 'order-rate-limit-burst');
+    return fail(429, 'وصلنا كذا طلب منك هلّق. استنى شوي وجرّب.');
+  }
   if (recent && (recent.byPhone >= 3 || recent.byIp >= 20)) await suspicious(request, 'order-rate-limit', recent);
   if (recent && (recent.byPhone >= 3 || recent.byIp >= 20)) return fail(429, 'وصلنا كذا طلب منك هلّق. استنى شوي وجرّب.');
 
@@ -154,6 +161,11 @@ async function updateMe({ request, env }: Ctx) {
   const name = clean(b?.name, 60), phone = jordanPhone(b?.phone);
   if (name.length < 2) return fail(400, 'اكتب اسمك.');
   if (!phone) return fail(400, PHONE_HELP);
+  // Changing the number is limited, so nobody can use the "number taken" answer to check who shops here.
+  if (phone !== c.phone && !(await hit(env.DB, 'phonechg:' + c.id, 5, 3600000))) {
+    await suspicious(request, 'phone-change-rate-limit');
+    return fail(429, 'غيّرت الرقم كذا مرة. جرّب بعد ساعة.');
+  }
   if (phone !== c.phone && (await env.DB.prepare('SELECT id FROM customers WHERE phone = ? AND id != ?').bind(phone, c.id).first())) return fail(409, 'هالرقم مستخدم بحساب ثاني.');
   await env.DB.prepare('UPDATE customers SET name = ?, phone = ?, updated_at = ? WHERE id = ?').bind(name, phone, Date.now(), c.id).run();
   return json({ ok: true, customer: publicCustomer({ ...c, name, phone }) });
@@ -177,14 +189,21 @@ async function login({ request, env }: Ctx) {
   const b = await readJson(request, 2000);
   const phone = jordanPhone(b?.phone), pw = String(b?.password || '').slice(0, 100);
   if (!phone || !pw) return fail(400, 'اكتب رقمك وكلمة السر.');
-  // 8 wrong tries on one number lock it for 15 minutes; 30 from one network.
-  const k = 'cust:' + (await sha256('nq-login:' + phone));
-  if (!(await hit(env.DB, k, 8, 15 * 60000)) || !(await hit(env.DB, 'custip:' + (await sha256('nq-login-ip:' + ipOf(request))), 30, 15 * 60000)))
+  // The network's limit is checked first (30 tries in 15 minutes), so a blocked network stops here.
+  // Then 8 wrong tries on one number from one network lock that pair for 15 minutes; this way a stranger
+  // can't lock the real owner out by typing their number. 40 tries on a number from everywhere lock it
+  // for an hour, to stop guessing spread across many networks.
+  const net = ipOf(request);
+  if (!(await hit(env.DB, 'custip:' + (await sha256('nq-login-ip:' + net)), 30, 15 * 60000)))
+    return (await suspicious(request, 'login-locked'), fail(429, 'محاولات كثير. استنى ربع ساعة وجرّب.'));
+  const k = 'cust:' + (await sha256('nq-login:' + phone + '|' + net)), kAll = 'custall:' + (await sha256('nq-login:' + phone));
+  if (!(await hit(env.DB, k, 8, 15 * 60000)) || !(await hit(env.DB, kAll, 40, 60 * 60000)))
     return (await suspicious(request, 'login-locked'), fail(429, 'محاولات كثير. استنى ربع ساعة وجرّب.'));
   const c = await env.DB.prepare('SELECT * FROM customers WHERE phone = ?').bind(phone).first<Customer>();
   if (!c || !c.pass_hash) { await burnTime(pw); return fail(401, 'الرقم أو كلمة السر غلط.'); }
   if (!(await checkPassword(pw, c.pass_hash))) { await suspicious(request, 'login-wrong-password'); return fail(401, 'الرقم أو كلمة السر غلط.'); }
   await clearHits(env.DB, k);
+  await clearHits(env.DB, kAll);
   if (needsRehash(c.pass_hash)) await env.DB.prepare('UPDATE customers SET pass_hash = ? WHERE id = ?').bind(await hashPassword(pw), c.id).run();
   return json({ ok: true, customer: publicCustomer(c), addresses: await addressesOf(env, c.id) }, 200, { 'set-cookie': await startSession(env, c.id) });
 }
@@ -234,16 +253,18 @@ async function deleteAddress({ request, env, params }: Ctx) {
 
 async function adminLogin({ request, env }: Ctx) {
   if (!env.ADMIN_PASSWORD) return fail(503, 'كلمة سر اللوحة مش مضبوطة بإعدادات كلاودفلير (ADMIN_PASSWORD).');
-  // 8 wrong tries from one network lock it for 15 minutes; 40 from everywhere lock the dashboard for an hour.
+  // 8 wrong tries from one network lock it for 15 minutes; 300 from everywhere lock the dashboard for an hour
+  // (high enough that a few people can't lock the owner out on purpose, low enough to stop large-scale guessing).
   const k = 'admin:' + (await sha256('nq-admin:' + ipOf(request))), kAll = 'admin:all';
-  if (await isBlocked(env.DB, k, 8)) return (await suspicious(request, 'admin-login-locked'), fail(429, 'محاولات كثير. استنى ربع ساعة وجرّب.'));
-  if (await isBlocked(env.DB, kAll, 40)) return (await suspicious(request, 'admin-login-locked-all'), fail(429, 'الدخول للوحة مسكّر ساعة بسبب محاولات كثير.'));
+  // Each try takes its counted slot before the password is compared (one atomic step), so many tries
+  // sent at the same moment can't get more guesses than the limit.
+  if (!(await hit(env.DB, k, 8, 15 * 60000))) return (await suspicious(request, 'admin-login-locked'), fail(429, 'محاولات كثير. استنى ربع ساعة وجرّب.'));
+  if (await isBlocked(env.DB, kAll, 300)) return (await suspicious(request, 'admin-login-locked-all'), fail(429, 'الدخول للوحة مسكّر ساعة بسبب محاولات كثير.'));
   const b = await readJson(request, 2000);
   if (b && typeof b.password === 'string' && b.password.length <= 200 && same(b.password, env.ADMIN_PASSWORD)) {
     await clearHits(env.DB, k);
     return json({ ok: true }, 200, { 'set-cookie': await adminCookie(env) });
   }
-  await hit(env.DB, k, 1000, 15 * 60000);
   await hit(env.DB, kAll, 1000, 60 * 60000);
   await suspicious(request, 'admin-login-wrong-password');
   return fail(401, 'كلمة السر غلط.');
@@ -371,7 +392,11 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, url: URL):
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!url.pathname.startsWith('/api/')) {
+      // /admin and /order/<code> are drawn by the app, so they get its page with a normal 200.
+      if (/^\/(admin\/?|order\/[a-z0-9]{6,16}\/?)$/.test(url.pathname)) return env.ASSETS.fetch(new Request(new URL('/', url), request));
+      return env.ASSETS.fetch(request);
+    }
     let res: Response;
     try {
       res = await api(request, env, ctx, url);

@@ -95,21 +95,31 @@ export async function hit(db: D1Database, k: string, max: number, windowMs: numb
   const now = Date.now();
   // Now and then, clear out windows that ended, so the table stays small.
   if (Math.random() < 0.02) await db.prepare('DELETE FROM attempts WHERE reset_at < ?').bind(now).run();
-  const row = await db.prepare('SELECT n, reset_at FROM attempts WHERE k = ?').bind(k).first<{ n: number; reset_at: number }>();
-  if (row && row.reset_at > now) {
-    if (row.n >= max) return false;
-    await db.prepare('UPDATE attempts SET n = n + 1 WHERE k = ?').bind(k).run();
-    return true;
-  }
-  await db.prepare('INSERT OR REPLACE INTO attempts (k, n, reset_at) VALUES (?, 1, ?)').bind(k, now + windowMs).run();
-  return true;
+  // One statement counts and reads back together, so many requests sent at the same moment
+  // can't all slip in before the count goes up. Once the limit is reached the count stops growing.
+  const row = await db.prepare(
+    `INSERT INTO attempts (k, n, reset_at) VALUES (?1, 1, ?2)
+     ON CONFLICT(k) DO UPDATE SET
+       n = CASE WHEN attempts.reset_at <= ?3 THEN 1 WHEN attempts.n > ?4 THEN attempts.n ELSE attempts.n + 1 END,
+       reset_at = CASE WHEN attempts.reset_at <= ?3 THEN ?2 ELSE attempts.reset_at END
+     RETURNING n`,
+  ).bind(k, now + windowMs, now, max).first<{ n: number }>();
+  return !!row && row.n <= max;
 }
 export const isBlocked = async (db: D1Database, k: string, max: number) => {
   const row = await db.prepare('SELECT n, reset_at FROM attempts WHERE k = ?').bind(k).first<{ n: number; reset_at: number }>();
   return !!row && row.reset_at > Date.now() && row.n >= max;
 };
 export const clearHits = (db: D1Database, k: string) => db.prepare('DELETE FROM attempts WHERE k = ?').bind(k).run();
-export const ipOf = (request: Request) => request.headers.get('cf-connecting-ip') || 'local';
+/** The caller's network. IPv6 is cut to its /64, since one home or phone line gets a whole /64 and could rotate through it. */
+export const ipOf = (request: Request) => {
+  const ip = request.headers.get('cf-connecting-ip') || 'local';
+  if (!ip.includes(':')) return ip;
+  const [head, tail = ''] = ip.toLowerCase().split('::');
+  const a = head ? head.split(':') : [], b = ip.includes('::') && tail ? tail.split(':') : [];
+  const full = [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return full.slice(0, 4).map(p => p.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+};
 
 export async function setting(db: D1Database, key: string, fallback: string | null = null) {
   const row = await db.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first<{ value: string }>();

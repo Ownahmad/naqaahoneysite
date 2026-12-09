@@ -1,27 +1,31 @@
-/* Phone bottom bar (src/mobile-nav.tsx). Desktop never sees it (md:hidden). */
-.mobile-dock { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
-.mobile-dock-shell { border-radius: 28px; transition: max-width .35s cubic-bezier(.2,.8,.2,1), border-radius .35s; }
-.mobile-dock-bar { height: 62px; transition: height .3s cubic-bezier(.2,.8,.2,1); }
-.mobile-dock-bar > * { height: 100%; }
-.dock-label { transition: opacity .2s, max-height .3s; max-height: 14px; overflow: hidden; }
-.dock-icon { display: inline-grid; place-items: center; }
-.mobile-dock-whatsapp .dock-icon { width: 40px; height: 40px; box-shadow: 0 0 0 4px rgb(37 211 102 / .18); }
+/* Phone bottom bar (src/mobile-nav.tsx). Desktop never sees it (md:hidden).
+   A plain bar on the bottom edge in the shop's comb brown; the cart is a honeycomb cell that fills with honey. */
+.mobile-dock-shell { background: #24160b; color: #f3e3c2; border-top: 1px solid rgb(224 164 58 / .28); border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.mobile-dock-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; }
+.dock-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #c9ad84; font-size: 11px; font-weight: 600; line-height: 1; }
+.dock-item:active { color: #f3e3c2; }
+.dock-item[aria-expanded="true"] { color: #e0a43a; }
+.dock-whatsapp svg { color: #3fcf74; }
 
-/* 1. Shrinks while scrolling down: a slim icon-only pill that leaves the page in view. */
-.mobile-dock-compact .mobile-dock-shell { max-width: 290px; }
-.mobile-dock-compact .mobile-dock-bar { height: 48px; }
-.mobile-dock-compact .dock-label { opacity: 0; max-height: 0; }
-.mobile-dock-compact .mobile-dock-whatsapp .dock-icon { width: 34px; height: 34px; }
+.dock-cell { position: relative; display: grid; place-items: center; width: 30px; height: 33px; }
+.dock-cell svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #e0a43a; stroke-width: 2.5; stroke-linejoin: round; transition: fill .25s; }
+.dock-cell b { position: relative; font-size: 12px; font-weight: 800; color: #e0a43a; }
+.dock-cart.has-items { color: #f3e3c2; }
+.dock-cart.has-items .dock-cell svg { fill: #e0a43a; }
+.dock-cart.has-items .dock-cell b { color: #24160b; }
+/* A new item pours honey into the cell from the bottom. */
+.dock-cell.is-filling svg { animation: cell-fill .6s ease-out; }
+@keyframes cell-fill { from { fill: rgb(224 164 58 / 0); } }
 
-/* 3. Grows up into the menu. */
-.mobile-dock-menu { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .35s cubic-bezier(.2,.8,.2,1), opacity .25s; }
+/* The menu opens upward out of the bar. */
+.mobile-dock-menu { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2,.8,.2,1); }
 .mobile-dock-menu > * { min-height: 0; overflow: hidden; }
-.mobile-dock-open .mobile-dock-menu { grid-template-rows: 1fr; opacity: 1; }
-.mobile-dock-open .mobile-dock-shell { border-radius: 26px; }
-
-/* 5. Icons react when tapped. */
-.dock-icon-tapped { animation: dock-pop .42s cubic-bezier(.3,1.6,.5,1); }
-@keyframes dock-pop { 0% { transform: scale(1); } 35% { transform: scale(.78) rotate(-8deg); } 70% { transform: scale(1.18) rotate(4deg); } 100% { transform: scale(1); } }
+.mobile-dock-open .mobile-dock-menu { grid-template-rows: 1fr; }
+.dock-menu-list { list-style: none; margin: 0; padding: 8px 20px 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
+.dock-menu-list a { display: flex; align-items: center; gap: 8px; padding: 14px 0; border-bottom: 1px solid rgb(243 227 194 / .1); font-size: 15px; font-weight: 600; color: #f3e3c2; }
+.dock-menu-list svg { color: #e0a43a; flex: none; }
+.dock-menu-social { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px 10px; }
+.dock-menu-social a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid rgb(224 164 58 / .45); border-radius: 999px; font-size: 13px; font-weight: 600; color: #f3e3c2; }
 
 /* 6. Search sheet slides up from the bottom. */
 .mobile-sheet-panel { animation: sheet-up .32s cubic-bezier(.2,.8,.2,1); }
@@ -34,12 +38,28 @@
 @keyframes catalog-in-prev { from { opacity: 0; transform: translateX(calc(var(--slide-dir, 1) * -40px)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .mobile-dock-shell, .mobile-dock-bar, .dock-label, .mobile-dock-menu { transition: none; }
-  .dock-icon-tapped, .mobile-sheet-panel, .catalog-slide-next, .catalog-slide-prev { animation: none; }
+  .mobile-dock-menu, .dock-cell svg { transition: none; }
+  .dock-cell.is-filling svg, .mobile-sheet-panel, .catalog-slide-next, .catalog-slide-prev { animation: none; }
 }
 
 /* On phones the bar replaces the old floating cart and social buttons, and the page ends above it. */
 @media (max-width: 767px) {
   .floating-cart, .social-dock { display: none !important; }
-  .storefront-light footer#contact { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .storefront-light footer#contact { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* "Order" opens three ways to order, upward out of the button. */
+.dock-order { position: relative; display: grid; }
+.dock-order > button { height: 100%; }
+.dock-order-actions { position: absolute; bottom: calc(100% + 12px); left: 50%; z-index: 2; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; width: max-content; transform: translateX(-50%); pointer-events: none; }
+.dock-order-actions li { opacity: 0; transform: translateY(10px) scale(.95); transition: opacity .18s, transform .28s cubic-bezier(.3,1.5,.5,1); }
+.dock-order-actions.is-open { pointer-events: auto; }
+.dock-order-actions.is-open li { opacity: 1; transform: none; }
+.dock-order-actions.is-open li:nth-child(2) { transition-delay: .04s; }
+.dock-order-actions.is-open li:nth-child(1) { transition-delay: .08s; }
+.dock-order-actions a { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 14px; background: #fff7e8; color: #24160b; font-size: 14px; font-weight: 700; box-shadow: 0 6px 18px rgb(0 0 0 / .3); }
+.dock-order-actions li:first-child a { background: #1f8f4e; color: #fff; }
+.dock-order-actions svg { flex: none; }
+.dock-menu-social .copy-button.dock-copy { width: 100%; padding: 9px 14px; border-radius: 999px; border-color: rgb(224 164 58 / .45); background: transparent; color: #f3e3c2; font-size: 13px; font-weight: 600; }
+.dock-menu-social .copy-button.dock-copy.is-copied { background: rgb(63 207 116 / .15); border-color: #3fcf74; color: #bff0cf; }
+@media (prefers-reduced-motion: reduce) { .dock-order-actions li { transition: none; } }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, ArrowLeft, Check } from 'lucide-react';
 import { api, type OrderItem, type OrderStatus, statusLabel } from '@/api';
+import { CopyButton } from '@/button-effects';
 import { text, useI18n } from '@/i18n';
 
 type Tracked = { number: number; status: OrderStatus; mode: 'delivery' | 'pickup'; createdAt: number; updatedAt: number; pickupDay: string | null; pickupTime: string | null; city: string | null; total: number; items: OrderItem[] };
@@ -46,6 +47,7 @@ export default function OrderStatusPage({ code }: { code: string }) {
               {order.items.map(item => <div key={item.id + item.key} className="nq-row"><span>{item.name} <span className="nq-muted">({item.size}) × {item.qty}</span></span><span>{money(item.price * item.qty)}</span></div>)}
               <div className="nq-row nq-total"><span>{t(text('المجموع', 'Total'))}</span><strong>{money(order.total)}</strong></div>
             </div>
+            <CopyButton className="nq-copy-wide" text={window.location.href} label={t(text('انسخ رابط المتابعة', 'Copy tracking link'))} copiedLabel={t(text('تم نسخ الرابط', 'Link copied'))} />
             <p className="nq-muted">{t(text('الصفحة بتتحدّث لحالها.', 'This page updates on its own.'))}</p>
           </>}
         </div>

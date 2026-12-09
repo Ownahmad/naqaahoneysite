@@ -11,9 +11,13 @@ import { ToastAction } from '@/components/ui/toast';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { toast } from '@/hooks/use-toast';
 import { LanguageProvider, LanguageSwitcher, text, useI18n } from '@/i18n';
-import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Facebook, Gift, Instagram, MapPin, Menu, MessageCircle, Phone, Star, X, ShoppingCart, Plus, Minus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Facebook, Gift, Instagram, MapPin, Menu, MessageCircle, Phone, Star, X, ShoppingCart, Plus, Minus, Trash2 } from 'lucide-react';
 import { Route, Switch } from 'wouter';
 import { MobileDock } from './mobile-nav';
+import { buzz, HoldToConfirm, SlideToConfirm } from './button-effects';
+
+/** The most of one item a single order can hold (the server refuses more). */
+const MAX_QTY = 99;
 import { BUNDLE_KEY, bundles, orderLine, products, productPath, productThumbnail, studioShots, type Bundle, type FilterKey, type Product } from './products';
 
 // The dashboard is its own bundle, so shoppers never download it.
@@ -126,13 +130,27 @@ function ProductCard({ product, favorite, onFavorite, onAdd }: { product: Produc
   const selected = product.quantities.find(item => item.key === quantityKey) ?? product.quantities[0];
   const price = Number((product.price * selected.multiplier).toFixed(2));
   const category = product.category === 'honey' ? s.honey : product.category === 'bee' ? s.beeProducts : s.dermoder;
+  // "Add to cart" turns into a check for a moment; the star pops when saved.
+  const [added, setAdded] = useState(0);
+  const [pop, setPop] = useState(0);
+  useEffect(() => {
+    if (!added) return;
+    const timer = window.setTimeout(() => setAdded(0), 1300);
+    return () => window.clearTimeout(timer);
+  }, [added]);
+  const photo = useRef<HTMLImageElement>(null);
+  // The tapped photo carries over and grows into the product page (cross-page view transition, where supported).
+  const growIntoPage = () => {
+    document.querySelectorAll<HTMLElement>('.product-image-panel img').forEach(img => { img.style.viewTransitionName = ''; });
+    if (photo.current) photo.current.style.viewTransitionName = 'product-photo';
+  };
   return (
     <article className="product-card group relative flex h-full flex-col overflow-hidden rounded-[1.35rem] border border-white/10 bg-[#0a0a0a] shadow-xl transition-all hover:-translate-y-1 hover:border-white/20">
-      <button type="button" onClick={onFavorite} aria-pressed={favorite} aria-label={`${t(text('المفضلة', 'Favorites'))} · ${t(product.name)}`} className="favorite-star focus-ring absolute start-2 top-2 z-10 grid h-9 w-9 place-items-center rounded-full border sm:start-3 sm:top-3 sm:h-10 sm:w-10">
+      <button type="button" onClick={() => { if (!favorite) { setPop(n => n + 1); buzz([10, 40, 18]); } onFavorite(); }} aria-pressed={favorite} aria-label={`${t(text('المفضلة', 'Favorites'))} · ${t(product.name)}`} className={`favorite-star focus-ring absolute start-2 top-2 z-10 grid h-9 w-9 place-items-center rounded-full border sm:start-3 sm:top-3 sm:h-10 sm:w-10 ${pop && favorite ? 'star-pop' : ''}`} key={pop}>
         <Star size={19} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
       </button>
-      <a href={productPath(product.id)} className="product-image-panel focus-ring relative flex aspect-[4/5] items-center justify-center overflow-hidden p-3">
-        <img src={productThumbnail(product.id)} loading="lazy" decoding="async" alt={t(product.name)} className={`image-lift h-full w-full object-contain${studioShots[product.id] ? " mix-blend-multiply" : ""}`} />
+      <a href={productPath(product.id)} onClick={growIntoPage} className="product-image-panel focus-ring relative flex aspect-[4/5] items-center justify-center overflow-hidden p-3">
+        <img ref={photo} src={productThumbnail(product.id)} loading="lazy" decoding="async" alt={t(product.name)} className={`image-lift h-full w-full object-contain${studioShots[product.id] ? " mix-blend-multiply" : ""}`} />
         {product.category !== 'honey' && <span className="absolute end-3 top-3 rounded-full border border-[#f1d28e]/20 bg-black/80 px-3 py-1 text-xs font-bold text-[#f4d58b]">{t(product.tone)}</span>}
         <span className="absolute bottom-3 start-3 flex h-9 w-9 items-center justify-center rounded-full bg-[#f7e4b3] text-black opacity-0 group-hover:opacity-100"><ArrowUpRight size={16} aria-hidden="true" /></span>
       </a>
@@ -144,7 +162,7 @@ function ProductCard({ product, favorite, onFavorite, onAdd }: { product: Produc
         {product.quantities.map(item => <button key={item.key} type="button" onClick={() => setQuantityKey(item.key)} aria-pressed={quantityKey === item.key} className={`focus-ring rounded-lg px-0.5 py-2 text-[11px] font-extrabold sm:px-2 sm:text-xs ${quantityKey === item.key ? 'bg-[#b77c24] text-black' : 'text-[#c6ad81] hover:bg-[#222]'}`}><span dir="auto" className="block whitespace-nowrap sm:hidden">{t(item.short ?? item.label)}</span><span dir="auto" className="hidden sm:block">{t(item.label)}</span>{t(item.grams) !== t(item.label) && <span dir="auto" className="mt-0.5 hidden text-[10px] font-normal opacity-75 sm:block">{t(item.grams)}</span>}</button>)}
       </div>
       <div className="relative z-20 mx-3 mb-3 grid gap-2 sm:mx-4 sm:mb-4">
-        <button type="button" onClick={() => onAdd(product, quantityKey, price)} className="honey-button flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#d69b39] py-2.5 text-xs font-extrabold sm:gap-2 sm:text-sm text-black" aria-label={`${t(s.addCart)} ${t(product.name)}`}>{t(s.addCart)} <ShoppingCart size={16} /></button>
+        <button type="button" onClick={() => { onAdd(product, quantityKey, price); setAdded(n => n + 1); buzz(); }} className={`honey-button flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#d69b39] py-2.5 text-xs font-extrabold sm:gap-2 sm:text-sm text-black ${added ? 'btn-done' : ''}`} aria-label={`${t(s.addCart)} ${t(product.name)}`}>{added ? <>{t(text('انضاف للسلة', 'Added'))} <Check size={16} className="btn-check" aria-hidden="true" /></> : <>{t(s.addCart)} <ShoppingCart size={16} /></>}</button>
       </div>
     </article>
   );
@@ -230,9 +248,9 @@ function Cart({ open, close, cart, update, remove, clear, checkout }: { open: bo
           <div className="grid gap-4">{cart.map(item => {
             const line = orderLine(item.productId, item.quantityKey);
             if (!line) return null;
-            return <div key={item.id} className="flex gap-3 rounded-xl border border-white/5 bg-[#141414] p-3"><img src={line.thumb} loading="lazy" decoding="async" alt={t(line.name)} className="h-20 w-20 rounded-lg bg-[#050505] object-contain p-2" /><div className="flex min-w-0 flex-1 flex-col justify-between"><div><h3 className="font-bold text-[#f2dfb3]">{t(line.name)}</h3><div className="text-xs text-[#d5a955]">{t(line.size)}</div></div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex items-center gap-2 rounded-lg bg-[#050505] px-2 py-1"><button onClick={() => update(item.id, -1)} aria-label={t(s.decrease)}><Minus size={14} /></button><span>{item.count}</span><button onClick={() => update(item.id, 1)} aria-label={t(s.increase)}><Plus size={14} /></button></div><strong className="text-[#efbd4f]">{money(line.unitPrice * item.count)}</strong><button onClick={() => remove(item.id)} className="text-red-400" aria-label={t(s.remove)}><Trash2 size={16} /></button></div></div></div>;
+            return <div key={item.id} className="flex gap-3 rounded-xl border border-white/5 bg-[#141414] p-3"><img src={line.thumb} loading="lazy" decoding="async" alt={t(line.name)} className="h-20 w-20 rounded-lg bg-[#050505] object-contain p-2" /><div className="flex min-w-0 flex-1 flex-col justify-between"><div><h3 className="font-bold text-[#f2dfb3]">{t(line.name)}</h3><div className="text-xs text-[#d5a955]">{t(line.size)}</div></div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex items-center gap-2 rounded-lg bg-[#050505] px-2 py-1"><button onClick={() => update(item.id, -1)} aria-label={t(s.decrease)}><Minus size={14} /></button><span>{item.count}</span><button onClick={() => update(item.id, 1)} aria-label={t(s.increase)}><Plus size={14} /></button></div><strong className="text-[#efbd4f]">{money(line.unitPrice * item.count)}</strong><HoldToConfirm onConfirm={() => remove(item.id)} holdMs={650} className="hold-bin" label={t(s.remove)} hint={t(text('اضغط مطوّل للحذف', 'Press and hold to remove'))}><Trash2 size={16} /></HoldToConfirm></div></div></div>;
           })}</div>}</div>
-        {cart.length > 0 && <div className="border-t border-white/10 p-5"><div className="mb-4 flex items-center justify-between font-bold"><span>{t(s.total)}</span><span className="font-display text-2xl text-[#efbd4f]">{money(total)}</span></div><button type="button" onClick={checkout} data-testid="button-checkout" className="honey-button focus-ring flex w-full items-center justify-center gap-2 rounded-xl bg-[#d69b39] py-3.5 font-extrabold text-black">{t(text('إتمام الطلب', 'Checkout'))} <ShoppingCart size={18} /></button><button onClick={clear} className="mt-3 w-full py-2 text-sm font-bold text-zinc-500 hover:text-white">{t(s.clearCart)}</button></div>}
+        {cart.length > 0 && <div className="border-t border-white/10 p-5"><div className="mb-4 flex items-center justify-between font-bold"><span>{t(s.total)}</span><span className="font-display text-2xl text-[#efbd4f]">{money(total)}</span></div><button type="button" onClick={checkout} data-testid="button-checkout" className="honey-button focus-ring flex w-full items-center justify-center gap-2 rounded-xl bg-[#d69b39] py-3.5 font-extrabold text-black">{t(text('إتمام الطلب', 'Checkout'))} <ShoppingCart size={18} /></button><div className="mt-3"><SlideToConfirm key={cart.length} dir={dir} label={t(text('اسحب لتفريغ السلة', 'Slide to empty the cart'))} onConfirm={clear} /></div></div>}
       </aside>
     </div>
   );
@@ -300,7 +318,7 @@ function Home() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const addLine = (productId: string, quantityKey: string) => {
     const id = `${productId}-${quantityKey}`;
-    setCart(current => current.some(item => item.id === id) ? current.map(item => item.id === id ? { ...item, count: item.count + 1 } : item) : [...current, { id, productId, quantityKey, count: 1 }]);
+    setCart(current => current.some(item => item.id === id) ? current.map(item => item.id === id ? { ...item, count: Math.min(MAX_QTY, item.count + 1) } : item) : [...current, { id, productId, quantityKey, count: 1 }]);
     setCartAnimation(current => current + 1);
     const line = orderLine(productId, quantityKey)!;
     toast({ title: t(s.added), description: `${t(line.name)} · ${t(line.size)}`, duration: 2500, className: 'border-[#d69b39]/40 bg-white text-[#49351e]', action: <ToastAction altText={t(s.openCart)} onClick={() => setCartOpen(true)} className="border-[#d69b39]/50 bg-[#d69b39] font-extrabold text-black">{t(s.openCart)}</ToastAction> });
@@ -311,7 +329,7 @@ function Home() {
   return (
     <main id="top" dir={dir} className="storefront-light overflow-hidden">
       <ScrollBee />
-      <Cart open={cartOpen} close={() => setCartOpen(false)} cart={cart} update={(id, delta) => setCart(items => items.map(item => item.id === id ? { ...item, count: Math.max(1, item.count + delta) } : item))} remove={id => setCart(items => items.filter(item => item.id !== id))} clear={() => setCart([])} checkout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
+      <Cart open={cartOpen} close={() => setCartOpen(false)} cart={cart} update={(id, delta) => setCart(items => items.map(item => item.id === id ? { ...item, count: Math.min(MAX_QTY, Math.max(1, item.count + delta)) } : item))} remove={id => setCart(items => items.filter(item => item.id !== id))} clear={() => setCart([])} checkout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
       {checkoutOpen && <Checkout cart={cart} onClose={() => setCheckoutOpen(false)} onPlaced={() => setCart([])} whatsappHref={whatsapp} />}
       {/* Floating cart + social dock stay on screen all the time; the cart drawer and lightbox (z-50) simply cover them. */}
       <button type="button" onClick={() => setCartOpen(true)} aria-label={t(s.openCart)} data-testid="button-floating-cart" className="floating-cart focus-ring fixed end-4 z-40 flex items-center gap-2 rounded-full border border-[#b77c24]/30 bg-[#d99c37] px-3 py-3.5 font-bold text-[#241a0f] shadow-xl transition-transform hover:-translate-y-1 sm:end-6 sm:gap-3 sm:px-5">
@@ -319,7 +337,7 @@ function Home() {
         <span className="cart-label">{t(s.cart)}</span>
         <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-white px-2 text-sm" dir="ltr">{cart.reduce((sum, item) => sum + item.count, 0)}</span>
       </button>
-      <MobileDock links={nav} cartCount={cart.reduce((sum, item) => sum + item.count, 0)} cartBump={cartAnimation} openCart={() => setCartOpen(true)} whatsappHref={whatsapp(language === 'ar' ? 'السلام عليكم، أود الاستفسار عن منتجات عسل النقاء.' : 'Hello, I would like to ask about Pure Honey products.')} facebookUrl={facebookUrl} instagramUrl={instagramUrl} mapUrl={mapUrl} />
+      <MobileDock links={nav} cartCount={cart.reduce((sum, item) => sum + item.count, 0)} cartBump={cartAnimation} openCart={() => setCartOpen(true)} whatsappHref={whatsapp(language === 'ar' ? 'السلام عليكم، أود الاستفسار عن منتجات عسل النقاء.' : 'Hello, I would like to ask about Pure Honey products.')} facebookUrl={facebookUrl} instagramUrl={instagramUrl} mapUrl={mapUrl} phone="0782307118" />
       <nav className="social-dock fixed start-4 z-40 flex items-center gap-2 rounded-full border border-[#e7ddcd] bg-white/95 p-1.5 shadow-xl backdrop-blur-md" aria-label={t(s.contact)}>
         <a href={facebookUrl} target="_blank" rel="noreferrer" aria-label={t(s.facebook)} title={t(s.facebook)} data-testid="link-social-facebook" className="social-facebook focus-ring flex h-10 w-10 items-center justify-center rounded-full border sm:h-11 sm:w-11"><Facebook size={20} /></a>
         <a href={instagramUrl} target="_blank" rel="noreferrer" aria-label={t(s.instagram)} title={t(s.instagram)} data-testid="link-social-instagram" className="social-instagram focus-ring flex h-10 w-10 items-center justify-center rounded-full border sm:h-11 sm:w-11"><Instagram size={20} /></a>
@@ -352,7 +370,7 @@ function Home() {
         <div className="hero-gold-glow" aria-hidden="true" />
         <FlyingBees />
         <div dir="rtl" className="hero-layout relative z-10 mx-auto max-w-7xl px-5 lg:px-10"><div dir={dir} className="hero-copy min-w-0 animate-rise-in"><p className="mb-4 flex items-center gap-3 text-sm font-bold tracking-[.12em] text-[#f0c56d]"><span className="h-px w-12 bg-[#f0c56d]" />{t(s.jordan)}</p><h1 className="hero-title text-[#edb547]">{t(s.brand)}<span className="block text-[.55em] text-white">{t(s.heroSub)}</span></h1><p className="hero-description mt-5 max-w-lg text-zinc-300">{t(s.heroCopy)}</p>
-          <div className="mt-6 flex flex-wrap items-center gap-3"><a href="#products" className="honey-button focus-ring inline-flex items-center gap-3 rounded-xl bg-[#d99c37] px-5 py-3.5 font-extrabold text-black">{t(s.browse)} <ArrowForward size={18} /></a><a href={googleReviewsUrl} target="_blank" rel="noreferrer" className="google-review-button focus-ring inline-flex items-center gap-2 rounded-xl border px-4 py-3.5 font-bold transition hover:-translate-y-0.5"><Star size={18} fill="currentColor" className="text-[#f0c56d]" aria-hidden="true" />{t(s.googleReviews)}</a></div>
+          <div className="mt-6 flex flex-wrap items-center gap-3"><a href={googleReviewsUrl} target="_blank" rel="noreferrer" className="google-review-button glass-button focus-ring inline-flex items-center gap-2 rounded-xl border px-4 py-3.5 font-bold transition hover:-translate-y-0.5"><Star size={18} fill="currentColor" className="text-[#f0c56d]" aria-hidden="true" />{t(s.googleReviews)}</a></div>
           <div className="hero-verse mt-3 w-full max-w-full text-center">
             <p lang="ar" dir="rtl" className="font-quran text-[2.6rem] leading-[1.7] text-[#f3d58d] [text-shadow:0_0_36px_rgba(224,175,76,.35)] lg:text-5xl">﴿فِيهِ شِفَاءٌ لِلنَّاسِ﴾</p>
             {language === 'en' && <p className="text-base italic leading-7 text-[#d9c394]">{t(s.quranTranslation)}</p>}

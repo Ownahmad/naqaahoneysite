@@ -57,7 +57,6 @@ const strings = {
   jordan: text('من قلب الأردن', 'From the heart of Jordan'),
   heroSub: text('صحة وشفاء', 'Health & healing'),
   heroCopy: text('عسل مختار من أجود أنواع العسل', 'Carefully selected from the finest varieties of honey'),
-  browse: text('تصفّح منتجاتنا', 'Browse our products'),
   knowShop: text('تعرّف على محلنا', 'Discover our shop'),
   quranTranslation: text('', '“In it is healing for people.”'),
   shelves: text('رفوفنا المفتوحة', 'Our open shelves'),
@@ -172,13 +171,18 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   return (
     <button
       type="button"
-      onClick={() => setLanguage(language === 'ar' ? 'en' : 'ar')}
-      className="focus-ring flex h-9 shrink-0 items-center justify-center rounded-full border border-[#e4b95f]/35 bg-black/40 px-2.5 sm:h-10 sm:px-3 text-xs font-extrabold text-[#f3cf82] transition-colors hover:bg-[#d29432] hover:text-black"
+      role="switch"
+      aria-checked={language === 'en'}
+      onClick={() => { try { navigator.vibrate?.(8); } catch { /* unsupported */ } setLanguage(language === 'ar' ? 'en' : 'ar'); }}
+      className={`lang-switch focus-ring ${language === 'en' ? 'is-en' : ''} ${compact ? 'is-compact' : ''}`}
       aria-label={t(s.switchLanguage)}
       title={t(s.switchLanguage)}
       data-testid="button-language"
+      dir="ltr"
     >
-      {language === 'ar' ? 'EN' : compact ? 'ع' : 'العربية'}
+      <span className="lang-knob" aria-hidden="true" />
+      <span className="lang-option" aria-hidden="true">ع</span>
+      <span className="lang-option" aria-hidden="true">EN</span>
     </button>
   );
 }

@@ -3,7 +3,7 @@
   --a-bg: #f7f1e6; --a-card: #fffdf8; --a-ink: #2d1b12; --a-muted: #7a6250; --a-line: #e8dac4;
   --a-gold: #d99a2b; --a-green: #2f6b45; --a-blue: #2b5f8a; --a-red: #b3261e;
   min-height: 100vh; background: var(--a-bg); color: var(--a-ink);
-  font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, sans-serif; padding: 0 0 48px;
+  font-family: 'Almarai', system-ui, sans-serif; padding: 0 0 48px;
 }
 @media (prefers-color-scheme: dark) {
   .nqa { --a-bg: #17110c; --a-card: #221912; --a-ink: #f6ead6; --a-muted: #bfa88f; --a-line: #3c2c20; }
@@ -89,3 +89,8 @@
 @media (min-width: 640px) { .nqa-push > button { flex: 0 0 auto; padding: 12px 22px; } }
 @media (max-width: 1100px) { .nqa-push { margin-inline: 16px; } }
 @media (prefers-color-scheme: dark) { .nqa-push { background: #3a2a12; color: #f6e2b8; border-color: #6b4c1c; } .nqa-push > svg { color: #f0c56d; } }
+
+/* Order-taking switch, the spinner on "next step", and hold-to-cancel. */
+.nqa-accepting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nqa-next { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.nqa-cancel.hold-confirm .hold-label { font-size: .85rem; }
