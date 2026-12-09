@@ -1,4 +1,4 @@
-import { type AnchorHTMLAttributes, type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
+import { type AnchorHTMLAttributes, type CSSProperties, type ReactNode, type TouchEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AccountButton, AccountProvider } from './account';
 import { Checkout } from './checkout';
 import OrderStatusPage from './pages/order-status';
@@ -13,6 +13,7 @@ import { toast } from '@/hooks/use-toast';
 import { LanguageProvider, LanguageSwitcher, text, useI18n } from '@/i18n';
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Facebook, Gift, Instagram, MapPin, Menu, MessageCircle, Phone, Star, X, ShoppingCart, Plus, Minus, Trash2 } from 'lucide-react';
 import { Route, Switch } from 'wouter';
+import { MobileDock } from './mobile-nav';
 import { BUNDLE_KEY, bundles, orderLine, products, productPath, productThumbnail, studioShots, type Bundle, type FilterKey, type Product } from './products';
 
 // The dashboard is its own bundle, so shoppers never download it.
@@ -150,8 +151,22 @@ function ProductCard({ product, favorite, onFavorite, onAdd }: { product: Produc
 }
 
 function ProductCatalog({ filter, setFilter, favorites, onFavorite, onAdd }: { filter: CatalogFilter; setFilter: (key: CatalogFilter) => void; favorites: string[]; onFavorite: (id: string) => void; onAdd: (product: Product, key: string, price: number) => void }) {
-  const { t, s } = useI18n();
+  const { t, s, dir } = useI18n();
   const filters: { key: CatalogFilter; label: Localized }[] = [{ key: 'all', label: s.all }, { key: 'honey', label: s.honey }, { key: 'bee', label: s.beeProducts }, { key: 'dermoder', label: s.dermoder }, { key: 'favorites', label: text('المفضلة', 'Favorites') }];
+  // Swipe sideways on the products to move to the next or previous filter tab (follows reading direction).
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const [slide, setSlide] = useState<{ way: 'next' | 'prev'; n: number }>({ way: 'next', n: 0 });
+  const onTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touch.current; touch.current = null;
+    if (!start) return;
+    const dx = event.changedTouches[0].clientX - start.x, dy = event.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    const forward = dir === 'rtl' ? dx > 0 : dx < 0;
+    const index = filters.findIndex(item => item.key === filter) + (forward ? 1 : -1);
+    if (index < 0 || index >= filters.length) return;
+    setFilter(filters[index].key);
+    setSlide(current => ({ way: forward ? 'next' : 'prev', n: current.n + 1 }));
+  };
   const visible = products.filter(product => {
     if (filter === 'favorites') return favorites.includes(product.id);
     return filter === 'all' || product.category === filter;
@@ -166,7 +181,7 @@ function ProductCatalog({ filter, setFilter, favorites, onFavorite, onAdd }: { f
           </div>
         </div>
         {filter === 'favorites' && visible.length === 0 && <p className="rounded-2xl border border-white/10 p-5">{t(text('المفضلة فارغة. اضغط على نجمة أي منتج لإضافته.', 'Your favorites list is empty. Select a product’s star to save it.'))}</p>}
-        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">{visible.map(product => <ProductCard key={product.id} product={product} favorite={favorites.includes(product.id)} onFavorite={() => onFavorite(product.id)} onAdd={onAdd} />)}</div>
+        <div key={slide.n} onTouchStart={event => { touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={onTouchEnd} style={{ '--slide-dir': dir === 'rtl' ? -1 : 1 } as CSSProperties} className={`grid min-h-40 grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4 ${slide.n ? `catalog-slide-${slide.way}` : ''}`}>{visible.map(product => <ProductCard key={product.id} product={product} favorite={favorites.includes(product.id)} onFavorite={() => onFavorite(product.id)} onAdd={onAdd} />)}</div>
       </div>
     </section>
   );
@@ -290,7 +305,7 @@ function Home() {
     const line = orderLine(productId, quantityKey)!;
     toast({ title: t(s.added), description: `${t(line.name)} · ${t(line.size)}`, duration: 2500, className: 'border-[#d69b39]/40 bg-white text-[#49351e]', action: <ToastAction altText={t(s.openCart)} onClick={() => setCartOpen(true)} className="border-[#d69b39]/50 bg-[#d69b39] font-extrabold text-black">{t(s.openCart)}</ToastAction> });
   };
-  const nav = [{ href: '#products', label: s.honey, filter: 'honey' as FilterKey }, { href: '#products', label: s.beeProducts, filter: 'bee' as FilterKey }, { href: '#products', label: s.dermoder, filter: 'dermoder' as FilterKey }, { href: '#offers', label: offersLabel }, { href: '#our-shop', label: s.shop }, { href: '#location', label: s.location }, { href: '#contact', label: s.contact }];
+  const nav = [{ href: '#products', label: s.honey, filter: 'honey' as FilterKey }, { href: '#products', label: s.beeProducts, filter: 'bee' as FilterKey }, { href: '#products', label: s.dermoder, filter: 'dermoder' as FilterKey }, { href: '#offers', label: offersLabel }, { href: '#our-shop', label: s.shop }, { href: '#location', label: s.location }, { href: '#contact', label: s.contact }].map(item => ({ ...item, onSelect: item.filter ? () => setFilter(item.filter) : undefined }));
   const add = (product: Product, quantityKey: string) => addLine(product.id, quantityKey);
   const ArrowForward = dir === 'rtl' ? ArrowLeft : ArrowRight;
   return (
@@ -304,6 +319,7 @@ function Home() {
         <span className="cart-label">{t(s.cart)}</span>
         <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-white px-2 text-sm" dir="ltr">{cart.reduce((sum, item) => sum + item.count, 0)}</span>
       </button>
+      <MobileDock links={nav} cartCount={cart.reduce((sum, item) => sum + item.count, 0)} cartBump={cartAnimation} openCart={() => setCartOpen(true)} whatsappHref={whatsapp(language === 'ar' ? 'السلام عليكم، أود الاستفسار عن منتجات عسل النقاء.' : 'Hello, I would like to ask about Pure Honey products.')} facebookUrl={facebookUrl} instagramUrl={instagramUrl} mapUrl={mapUrl} />
       <nav className="social-dock fixed start-4 z-40 flex items-center gap-2 rounded-full border border-[#e7ddcd] bg-white/95 p-1.5 shadow-xl backdrop-blur-md" aria-label={t(s.contact)}>
         <a href={facebookUrl} target="_blank" rel="noreferrer" aria-label={t(s.facebook)} title={t(s.facebook)} data-testid="link-social-facebook" className="social-facebook focus-ring flex h-10 w-10 items-center justify-center rounded-full border sm:h-11 sm:w-11"><Facebook size={20} /></a>
         <a href={instagramUrl} target="_blank" rel="noreferrer" aria-label={t(s.instagram)} title={t(s.instagram)} data-testid="link-social-instagram" className="social-instagram focus-ring flex h-10 w-10 items-center justify-center rounded-full border sm:h-11 sm:w-11"><Instagram size={20} /></a>

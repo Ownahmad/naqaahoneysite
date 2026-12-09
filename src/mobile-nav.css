@@ -1,0 +1,45 @@
+/* Phone bottom bar (src/mobile-nav.tsx). Desktop never sees it (md:hidden). */
+.mobile-dock { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.mobile-dock-shell { border-radius: 28px; transition: max-width .35s cubic-bezier(.2,.8,.2,1), border-radius .35s; }
+.mobile-dock-bar { height: 62px; transition: height .3s cubic-bezier(.2,.8,.2,1); }
+.mobile-dock-bar > * { height: 100%; }
+.dock-label { transition: opacity .2s, max-height .3s; max-height: 14px; overflow: hidden; }
+.dock-icon { display: inline-grid; place-items: center; }
+.mobile-dock-whatsapp .dock-icon { width: 40px; height: 40px; box-shadow: 0 0 0 4px rgb(37 211 102 / .18); }
+
+/* 1. Shrinks while scrolling down: a slim icon-only pill that leaves the page in view. */
+.mobile-dock-compact .mobile-dock-shell { max-width: 290px; }
+.mobile-dock-compact .mobile-dock-bar { height: 48px; }
+.mobile-dock-compact .dock-label { opacity: 0; max-height: 0; }
+.mobile-dock-compact .mobile-dock-whatsapp .dock-icon { width: 34px; height: 34px; }
+
+/* 3. Grows up into the menu. */
+.mobile-dock-menu { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .35s cubic-bezier(.2,.8,.2,1), opacity .25s; }
+.mobile-dock-menu > * { min-height: 0; overflow: hidden; }
+.mobile-dock-open .mobile-dock-menu { grid-template-rows: 1fr; opacity: 1; }
+.mobile-dock-open .mobile-dock-shell { border-radius: 26px; }
+
+/* 5. Icons react when tapped. */
+.dock-icon-tapped { animation: dock-pop .42s cubic-bezier(.3,1.6,.5,1); }
+@keyframes dock-pop { 0% { transform: scale(1); } 35% { transform: scale(.78) rotate(-8deg); } 70% { transform: scale(1.18) rotate(4deg); } 100% { transform: scale(1); } }
+
+/* 6. Search sheet slides up from the bottom. */
+.mobile-sheet-panel { animation: sheet-up .32s cubic-bezier(.2,.8,.2,1); }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+
+/* 4. Product grid slides in from the side when the filter changes by swiping. */
+.catalog-slide-next { animation: catalog-in-next .3s ease-out; }
+.catalog-slide-prev { animation: catalog-in-prev .3s ease-out; }
+@keyframes catalog-in-next { from { opacity: 0; transform: translateX(calc(var(--slide-dir, 1) * 40px)); } }
+@keyframes catalog-in-prev { from { opacity: 0; transform: translateX(calc(var(--slide-dir, 1) * -40px)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-dock-shell, .mobile-dock-bar, .dock-label, .mobile-dock-menu { transition: none; }
+  .dock-icon-tapped, .mobile-sheet-panel, .catalog-slide-next, .catalog-slide-prev { animation: none; }
+}
+
+/* On phones the bar replaces the old floating cart and social buttons, and the page ends above it. */
+@media (max-width: 767px) {
+  .floating-cart, .social-dock { display: none !important; }
+  .storefront-light footer#contact { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+}
