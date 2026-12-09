@@ -49,8 +49,9 @@ export const products: Product[] = [
 export const productPath = (id: string) => `/products/${id}/`;
 export const productThumbnail = (id: string) => `/catalog-thumbnails/${id}.webp`;
 
-// Products with new studio shots on white: a clean main photo (/images/spin/<id>-main.webp) and, for most,
-// six views from one sheet (/images/spin/<id>-0..5.webp: front, side, other side, back, top, angled) for the 3D spin.
+// Products with new studio shots on white: a clean main photo (/images/spin/<id>-main.webp).
+// Only the presence of a key matters; the `spin` values are leftovers from the old six-frame spin and are not read.
+// The 3D jar on product pages comes from public/models/ (models.json + <id>-wrap/-top.webp).
 export const studioShots: Record<string, { spin: boolean }> = {
   sidr: { spin: true }, white: { spin: false }, citrus: { spin: true }, marar: { spin: true }, 'black-seed': { spin: true },
   jarjeer: { spin: true }, spring: { spin: true }, 'propolis-liquid': { spin: true }, 'propolis-powder': { spin: true },

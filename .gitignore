@@ -4,3 +4,8 @@ dist
 
 .dev.vars
 .wrangler
+
+# Large or private working folders that must never be committed
+video/
+marketing/review-replies.md
+*.zip
