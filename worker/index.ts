@@ -4,7 +4,7 @@
 import { orderLine, BUNDLE_KEY } from '../src/products';
 import {
   type Env, json, fail, clean, jordanPhone, jordanToday, addDays, CITIES, STATUSES, PICKUP_SLOTS,
-  readJson, sha256, randomCode, setting, hit, isBlocked, clearHits, ipOf, same,
+  readJson, sha256, randomCode, setting, hit, isBlocked, clearHits, ipOf, same, suspicious,
 } from './util';
 import {
   isAdmin, adminCookie, clearAdminCookie, hashPassword, checkPassword, needsRehash, burnTime,
@@ -44,7 +44,7 @@ async function saveAddress(env: Env, customerId: number, a: { label: string; cit
 async function createOrder({ request, env, ctx, url }: Ctx) {
   const b = await readJson(request);
   if (!b) return fail(400, 'الطلب ما وصل مضبوط، جرّب مرة ثانية.');
-  if (b.website) return json({ ok: true, number: 0, code: '' }, 201); // bot trap: the field is hidden from people
+  if (b.website) { await suspicious(request, 'order-bot-trap'); return json({ ok: true, number: 0, code: '' }, 201); } // bot trap: the field is hidden from people
   if ((await setting(env.DB, 'accepting', '1')) !== '1') return fail(503, 'الطلب أونلاين موقّف هلّق. تواصل معنا على واتساب.');
 
   const mode = b.mode === 'pickup' || b.mode === 'delivery' ? b.mode : null;
@@ -91,6 +91,7 @@ async function createOrder({ request, env, ctx, url }: Ctx) {
   const recent = await env.DB.prepare(
     'SELECT (SELECT COUNT(*) FROM orders WHERE phone = ?1 AND created_at > ?3) AS byPhone, (SELECT COUNT(*) FROM orders WHERE ip_hash = ?2 AND created_at > ?3) AS byIp',
   ).bind(phone, ipHash, since).first<{ byPhone: number; byIp: number }>();
+  if (recent && (recent.byPhone >= 3 || recent.byIp >= 20)) await suspicious(request, 'order-rate-limit', recent);
   if (recent && (recent.byPhone >= 3 || recent.byIp >= 20)) return fail(429, 'وصلنا كذا طلب منك هلّق. استنى شوي وجرّب.');
 
   // Signed-in customer: link the order, fill a missing name/phone (Google accounts), save the address if asked.
@@ -161,7 +162,7 @@ async function updateMe({ request, env }: Ctx) {
 async function register({ request, env }: Ctx) {
   const b = await readJson(request, 2000);
   if (!b) return fail(400, 'الطلب ما وصل مضبوط.');
-  if (!(await hit(env.DB, 'reg:' + (await sha256('nq-reg:' + ipOf(request))), 6, 3600000))) return fail(429, 'حسابات كثير من هالجهاز. جرّب بعد ساعة.');
+  if (!(await hit(env.DB, 'reg:' + (await sha256('nq-reg:' + ipOf(request))), 6, 3600000))) return (await suspicious(request, 'register-rate-limit'), fail(429, 'حسابات كثير من هالجهاز. جرّب بعد ساعة.'));
   const name = clean(b.name, 60), phone = jordanPhone(b.phone), pw = String(b.password || '');
   if (name.length < 2) return fail(400, 'اكتب اسمك.');
   if (!phone) return fail(400, PHONE_HELP);
@@ -179,10 +180,10 @@ async function login({ request, env }: Ctx) {
   // 8 wrong tries on one number lock it for 15 minutes; 30 from one network.
   const k = 'cust:' + (await sha256('nq-login:' + phone));
   if (!(await hit(env.DB, k, 8, 15 * 60000)) || !(await hit(env.DB, 'custip:' + (await sha256('nq-login-ip:' + ipOf(request))), 30, 15 * 60000)))
-    return fail(429, 'محاولات كثير. استنى ربع ساعة وجرّب.');
+    return (await suspicious(request, 'login-locked'), fail(429, 'محاولات كثير. استنى ربع ساعة وجرّب.'));
   const c = await env.DB.prepare('SELECT * FROM customers WHERE phone = ?').bind(phone).first<Customer>();
   if (!c || !c.pass_hash) { await burnTime(pw); return fail(401, 'الرقم أو كلمة السر غلط.'); }
-  if (!(await checkPassword(pw, c.pass_hash))) return fail(401, 'الرقم أو كلمة السر غلط.');
+  if (!(await checkPassword(pw, c.pass_hash))) { await suspicious(request, 'login-wrong-password'); return fail(401, 'الرقم أو كلمة السر غلط.'); }
   await clearHits(env.DB, k);
   if (needsRehash(c.pass_hash)) await env.DB.prepare('UPDATE customers SET pass_hash = ? WHERE id = ?').bind(await hashPassword(pw), c.id).run();
   return json({ ok: true, customer: publicCustomer(c), addresses: await addressesOf(env, c.id) }, 200, { 'set-cookie': await startSession(env, c.id) });
@@ -192,7 +193,7 @@ async function google({ request, env }: Ctx) {
   if (!env.GOOGLE_CLIENT_ID) return fail(503, 'الدخول بجوجل مش مفعّل.');
   const b = await readJson(request, 6000);
   const g = await verifyGoogle(b?.credential, env.GOOGLE_CLIENT_ID);
-  if (!g) return fail(401, 'ما قدرنا نتأكد من حساب جوجل. جرّب مرة ثانية.');
+  if (!g) { await suspicious(request, 'google-token-rejected'); return fail(401, 'ما قدرنا نتأكد من حساب جوجل. جرّب مرة ثانية.'); }
   const now = Date.now(), email = g.email_verified ? clean(g.email, 120) : null;
   let c = await env.DB.prepare('SELECT * FROM customers WHERE google_sub = ?').bind(g.sub).first<Customer>();
   if (!c) {
@@ -235,8 +236,8 @@ async function adminLogin({ request, env }: Ctx) {
   if (!env.ADMIN_PASSWORD) return fail(503, 'كلمة سر اللوحة مش مضبوطة بإعدادات كلاودفلير (ADMIN_PASSWORD).');
   // 8 wrong tries from one network lock it for 15 minutes; 40 from everywhere lock the dashboard for an hour.
   const k = 'admin:' + (await sha256('nq-admin:' + ipOf(request))), kAll = 'admin:all';
-  if (await isBlocked(env.DB, k, 8)) return fail(429, 'محاولات كثير. استنى ربع ساعة وجرّب.');
-  if (await isBlocked(env.DB, kAll, 40)) return fail(429, 'الدخول للوحة مسكّر ساعة بسبب محاولات كثير.');
+  if (await isBlocked(env.DB, k, 8)) return (await suspicious(request, 'admin-login-locked'), fail(429, 'محاولات كثير. استنى ربع ساعة وجرّب.'));
+  if (await isBlocked(env.DB, kAll, 40)) return (await suspicious(request, 'admin-login-locked-all'), fail(429, 'الدخول للوحة مسكّر ساعة بسبب محاولات كثير.'));
   const b = await readJson(request, 2000);
   if (b && typeof b.password === 'string' && b.password.length <= 200 && same(b.password, env.ADMIN_PASSWORD)) {
     await clearHits(env.DB, k);
@@ -244,6 +245,7 @@ async function adminLogin({ request, env }: Ctx) {
   }
   await hit(env.DB, k, 1000, 15 * 60000);
   await hit(env.DB, kAll, 1000, 60 * 60000);
+  await suspicious(request, 'admin-login-wrong-password');
   return fail(401, 'كلمة السر غلط.');
 }
 
@@ -344,9 +346,9 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, url: URL):
   if (!SAFE.includes(method)) {
     // No CORS: the site talks to the API from its own domain only.
     const origin = request.headers.get('origin');
-    if (origin && origin !== url.origin) return fail(403, 'الطلب لازم يكون من موقع عسل النقاء نفسه.');
+    if (origin && origin !== url.origin) return (await suspicious(request, 'cross-site-write', { origin }), fail(403, 'الطلب لازم يكون من موقع عسل النقاء نفسه.'));
     const site = request.headers.get('sec-fetch-site');
-    if (site && site !== 'same-origin' && site !== 'none') return fail(403, 'الطلب لازم يكون من موقع عسل النقاء نفسه.');
+    if (site && site !== 'same-origin' && site !== 'none') return (await suspicious(request, 'cross-site-write', { site }), fail(403, 'الطلب لازم يكون من موقع عسل النقاء نفسه.'));
     if (Number(request.headers.get('content-length') || 0) > MAX_BODY) return fail(413, 'الطلب كبير كثير.');
   }
   const path = url.pathname.replace(/\/+$/, '');
@@ -356,7 +358,11 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, url: URL):
     if (!match) continue;
     pathFound = true;
     if (m !== method) continue;
-    if (guard === 'admin' && !(await isAdmin(request, env))) return fail(401, 'سجّل دخول أول.');
+    if (guard === 'admin' && !(await isAdmin(request, env))) {
+      // /api/admin/me is how the dashboard asks "am I signed in?", so a 401 there is normal, not suspicious.
+      if (path !== '/api/admin/me') await suspicious(request, 'admin-route-without-login');
+      return fail(401, 'سجّل دخول أول.');
+    }
     return handler({ request, env, ctx, url, params: match.slice(1) });
   }
   return fail(pathFound ? 405 : 404, 'هالطلب مش موجود.');
@@ -378,6 +384,7 @@ export default {
     out.headers.set('x-frame-options', 'DENY');
     out.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
     out.headers.set('cross-origin-resource-policy', 'same-origin');
+    out.headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
     return out;
   },
 } satisfies ExportedHandler<Env>;

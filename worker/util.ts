@@ -80,9 +80,21 @@ export async function readJson(request: Request, limit = 20000): Promise<Record<
   } catch { return null; }
 }
 
+/**
+ * Writes a security event to the Cloudflare logs (Workers > Logs): failed or blocked sign-ins, rate limits,
+ * cross-site requests. Only a short hash of the address and the country go in, never passwords or phone numbers.
+ */
+export async function suspicious(request: Request, event: string, extra: Record<string, unknown> = {}) {
+  const ip = (await sha256('naqaa-log:' + ipOf(request))).slice(0, 12);
+  const country = (request as Request & { cf?: { country?: string } }).cf?.country ?? '?';
+  console.warn(JSON.stringify({ security: event, path: new URL(request.url).pathname, ip, country, ...extra }));
+}
+
 /** Counts an attempt; false once `max` is reached inside the window. */
 export async function hit(db: D1Database, k: string, max: number, windowMs: number) {
   const now = Date.now();
+  // Now and then, clear out windows that ended, so the table stays small.
+  if (Math.random() < 0.02) await db.prepare('DELETE FROM attempts WHERE reset_at < ?').bind(now).run();
   const row = await db.prepare('SELECT n, reset_at FROM attempts WHERE k = ?').bind(k).first<{ n: number; reset_at: number }>();
   if (row && row.reset_at > now) {
     if (row.n >= max) return false;
