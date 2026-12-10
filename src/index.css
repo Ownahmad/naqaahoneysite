@@ -81,7 +81,6 @@ html[dir='ltr'] body { letter-spacing: -0.005em; }
 
 .honey-button {
   box-shadow: 0 4px 0 #8a5e20, 0 10px 22px rgba(140, 90, 20, .15);
-  transition: transform .2s ease, box-shadow .2s ease;
 }
 .honey-button:hover { transform: translateY(-2px); box-shadow: 0 6px 0 #8a5e20, 0 14px 28px rgba(140, 90, 20, .2); }
 .honey-button:active { transform: translateY(2px); box-shadow: 0 2px 0 #8a5e20, 0 5px 12px rgba(140, 90, 20, .15); }
@@ -337,3 +336,80 @@ body { background-color: #fff; background-image: none; }
     }
   }
 }
+
+/* ---------- Homepage hero, built like a sports-site hero: the carved logo sharp and large on one side,
+   our real shop shelves behind it pulled into speed streaks, white text on the other side ---------- */
+.shop-hero-photo { background: #2b1a08; isolation: isolate; }
+.shop-hero-photo .hero-photo { object-position: center top; }
+.hero-photo-shade { background: linear-gradient(180deg, rgba(30, 18, 6, 0) 30%, rgba(30, 18, 6, .62) 46%, rgba(30, 18, 6, .9) 100%); }
+.hero-grid { display: grid; gap: 18px; padding-top: 98vw; padding-bottom: 30px; }
+.hero-domain { justify-self: center; color: rgba(255, 243, 220, .85); font-family: 'Inter', sans-serif; font-weight: 600; font-size: .85rem; letter-spacing: .02em; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+.hero-text { text-align: start; }
+/* Colours follow 60-30-10: dark honey-brown photo 60%, cream text 30%, gold 10% (only the brand name and the shop button) */
+.hero-brand { display: block; color: #f3c25a; }
+.shop-hero-photo .hero-tagline {
+  margin-top: 6px; color: #fff; font-family: var(--app-font-sans); font-weight: 800;
+  font-size: clamp(1.9rem, 5.2vw, 3.4rem); line-height: 1.35; text-wrap: balance;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, .6);
+}
+.hero-sub { margin-top: 10px; color: #fff8ea; font-size: 1.05rem; font-weight: 700; line-height: 1.8; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 2px 14px rgba(0, 0, 0, .75); }
+.hero-actions { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 10px; }
+.hero-shop-button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 32px;
+  border-radius: 999px; background: linear-gradient(180deg, #f6c65a, #dc9a2a); color: #2a1705;
+  font-weight: 800; font-size: 1.08rem; box-shadow: 0 10px 26px rgba(220, 154, 42, .38), inset 0 1px 0 rgba(255, 255, 255, .5);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.hero-shop-button:hover { box-shadow: 0 14px 32px rgba(220, 154, 42, .5), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.shop-hero-photo .google-review-button { min-height: 52px; color: #fff3d6; }
+/* over the honey photos behind the hero: a dark glass panel so the lines read on any picture */
+.hero-benefits { margin-top: 20px; display: grid; gap: 10px; width: fit-content; max-width: 100%; padding: 14px 16px; border-radius: 16px; background: rgba(20, 11, 3, .66); border: 1px solid rgba(255, 243, 220, .18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff8ea; font-weight: 700; font-size: 1rem; }
+.hero-benefits li { display: flex; align-items: center; gap: 10px; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.hero-tick { display: inline-flex; width: 24px; height: 24px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 50%; background: #f3c25a; border: 0; color: #2b1a08; }
+.hero-verse-line { width: fit-content; margin-top: 14px; padding: 0 18px; border-radius: 16px; background: rgba(20, 11, 3, .6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #f3c25a; font-size: clamp(1.8rem, 4.4vw, 2.4rem); line-height: 1.7; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 2px 12px rgba(0, 0, 0, .6); }
+.hero-proof {
+  display: inline-flex; align-items: center; gap: 10px; justify-self: start; padding: 8px 14px 8px 8px; padding-inline: 8px 16px;
+  border-radius: 999px; background: rgba(24, 15, 6, .62); border: 1px solid rgba(255, 243, 220, .3); backdrop-filter: blur(8px); color: #f6e3b8;
+}
+.hero-proof-seal { position: relative; width: 46px; height: 46px; overflow: hidden; border-radius: 50%; border: 1px solid rgba(255, 243, 220, .4); background: #111; flex-shrink: 0; }
+.hero-proof-seal img { position: absolute; width: 160%; max-width: none; left: -33.33%; top: -63.33%; }
+.hero-proof strong { display: block; font-size: .9rem; color: #fff3dc; }
+.hero-proof small { display: block; font-size: .75rem; color: #d9c394; }
+.hero-quick-strip { padding-top: 18px; padding-bottom: 6px; }
+@media (min-width: 900px) {
+  .hero-grid { min-height: min(82vh, 720px); align-content: center; padding-top: 48px; padding-bottom: 48px; }
+  .hero-text { width: min(560px, 46%); margin-left: auto; }
+  .hero-proof { justify-self: auto; width: max-content; margin-left: auto; }
+  .shop-hero-photo .hero-photo { object-position: left center; }
+  .hero-domain { position: absolute; bottom: 18px; left: clamp(20px, 4vw, 40px); }
+  .hero-photo-shade { background: linear-gradient(90deg, rgba(30, 18, 6, 0) 35%, rgba(30, 18, 6, .4) 52%, rgba(30, 18, 6, .7) 100%); }
+}
+/* Opening moment: the photo settles in, the title arrives word by word, then the rest rises in one after another.
+   One orchestrated entrance, no looping effects after it. Everything is skipped for reduced motion. */
+.hero-word { display: inline-block; }
+@media (prefers-reduced-motion: no-preference) {
+  .shop-hero-photo .hero-photo { animation: hero-settle 2.6s cubic-bezier(.2, .8, .2, 1) both; }
+  .hero-word { animation: word-in .9s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.2s + var(--w, 0) * .16s); }
+  .hero-text > :not(h1) { animation: rise-in-soft .8s cubic-bezier(.22, .8, .3, 1) both; }
+  .hero-text > :nth-child(2) { animation-delay: .85s; }
+  .hero-text > :nth-child(3) { animation-delay: 1s; }
+  .hero-text > :nth-child(4) { animation-delay: 1.15s; }
+  .hero-text > :nth-child(5) { animation-delay: 1.3s; }
+  .hero-text > :nth-child(6) { animation-delay: 1.45s; }
+  .hero-text > :nth-child(7) { animation-delay: 1.6s; }
+  .hero-proof, .hero-domain { animation: rise-in-soft .8s cubic-bezier(.22, .8, .3, 1) 1.7s both; }
+}
+@keyframes hero-settle { from { transform: scale(1.12); filter: brightness(.6); } to { transform: scale(1); filter: none; } }
+@keyframes word-in { from { opacity: 0; transform: translateY(.45em); } to { opacity: 1; transform: none; } }
+@keyframes brand-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes shop-glow { 0%, 100% { box-shadow: 0 10px 26px rgba(220, 154, 42, .38), 0 0 0 0 rgba(243, 194, 90, .5), inset 0 1px 0 rgba(255, 255, 255, .5); } 50% { box-shadow: 0 10px 26px rgba(220, 154, 42, .38), 0 0 0 12px rgba(243, 194, 90, 0), inset 0 1px 0 rgba(255, 255, 255, .5); } }
+
+/* Sections and cards rise into view as the visitor scrolls (scroll-driven, no script; browsers without it just show them). */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(#products h2, #offers h2, .product-card, .bundle-offer, .quick-category, #our-shop > div > *, #gallery > div > *, #location > div > *) {
+      animation: scroll-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 45%;
+    }
+  }
+}
+@keyframes scroll-rise { from { opacity: 0; transform: translateY(46px) scale(.97); } }

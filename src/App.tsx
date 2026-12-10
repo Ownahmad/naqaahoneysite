@@ -1,4 +1,5 @@
-import { type AnchorHTMLAttributes, type CSSProperties, type ReactNode, type TouchEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { type AnchorHTMLAttributes, type CSSProperties, type PointerEvent, type ReactNode, type TouchEvent, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AccountButton, AccountProvider } from './account';
 import { Checkout } from './checkout';
 import OrderStatusPage from './pages/order-status';
@@ -6,6 +7,7 @@ import './store-forms.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ScrollBee } from '@/components/scroll-bee';
+import { IntroSplash } from './intro-splash';
 import { Toaster } from '@/components/ui/toaster';
 import { ToastAction } from '@/components/ui/toast';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -14,7 +16,11 @@ import { LanguageProvider, LanguageSwitcher, text, useI18n } from '@/i18n';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Facebook, Gift, Instagram, MapPin, Menu, MessageCircle, Phone, Star, X, ShoppingCart, Plus, Minus, Trash2 } from 'lucide-react';
 import { Route, Switch } from 'wouter';
 import { MobileDock } from './mobile-nav';
-import { buzz, HoldToConfirm, SlideToConfirm } from './button-effects';
+import { offerRunning, YearEndOffer } from './year-end-offer';
+import { HoneyStage } from './honey-stage';
+import { HoneyBackdrop } from './honey-backdrop';
+import { KiloGift } from './kilo-gift';
+import { buzz, HoldToConfirm, SlideToConfirm, useTweenedNumber } from './button-effects';
 
 /** The most of one item a single order can hold (the server refuses more). */
 const MAX_QTY = 99;
@@ -145,11 +151,12 @@ function ProductCard({ product, favorite, onFavorite, onAdd }: { product: Produc
     if (photo.current) photo.current.style.viewTransitionName = 'product-photo';
   };
   return (
-    <article className="product-card group relative flex h-full flex-col overflow-hidden rounded-[1.35rem] border border-white/10 bg-[#0a0a0a] shadow-xl transition-all hover:-translate-y-1 hover:border-white/20">
+    <article data-card={product.id} onPointerMove={(event: PointerEvent<HTMLElement>) => { const box = event.currentTarget.getBoundingClientRect(); event.currentTarget.style.setProperty('--mx', `${event.clientX - box.left}px`); event.currentTarget.style.setProperty('--my', `${event.clientY - box.top}px`); }} className="product-card group relative flex h-full flex-col overflow-hidden rounded-[1.35rem] border border-white/10 bg-[#0a0a0a] shadow-xl transition-all hover:-translate-y-1 hover:border-white/20">
+      <span className="card-spotlight" aria-hidden="true" />
       <button type="button" onClick={() => { if (!favorite) { setPop(n => n + 1); buzz([10, 40, 18]); } onFavorite(); }} aria-pressed={favorite} aria-label={`${t(text('المفضلة', 'Favorites'))} · ${t(product.name)}`} className={`favorite-star focus-ring absolute start-2 top-2 z-10 grid h-9 w-9 place-items-center rounded-full border sm:start-3 sm:top-3 sm:h-10 sm:w-10 ${pop && favorite ? 'star-pop' : ''}`} key={pop}>
         <Star size={19} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
       </button>
-      <a href={productPath(product.id)} onClick={growIntoPage} className="product-image-panel focus-ring relative flex aspect-[4/5] items-center justify-center overflow-hidden p-3">
+      <a href={productPath(product.id)} onClick={growIntoPage} onDragStart={event => { event.dataTransfer.setData('application/x-naqaa', JSON.stringify({ id: product.id, key: quantityKey })); event.dataTransfer.effectAllowed = 'copy'; document.documentElement.classList.add('naqaa-dragging'); }} onDragEnd={() => document.documentElement.classList.remove('naqaa-dragging')} className="product-image-panel focus-ring relative flex aspect-[4/5] items-center justify-center overflow-hidden p-3">
         <img ref={photo} src={productThumbnail(product.id)} loading="lazy" decoding="async" alt={t(product.name)} className={`image-lift h-full w-full object-contain${studioShots[product.id] ? " mix-blend-multiply" : ""}`} />
         {product.category !== 'honey' && <span className="absolute end-3 top-3 rounded-full border border-[#f1d28e]/20 bg-black/80 px-3 py-1 text-xs font-bold text-[#f4d58b]">{t(product.tone)}</span>}
         <span className="absolute bottom-3 start-3 flex h-9 w-9 items-center justify-center rounded-full bg-[#f7e4b3] text-black opacity-0 group-hover:opacity-100"><ArrowUpRight size={16} aria-hidden="true" /></span>
@@ -182,24 +189,75 @@ function ProductCatalog({ filter, setFilter, favorites, onFavorite, onAdd }: { f
     const forward = dir === 'rtl' ? dx > 0 : dx < 0;
     const index = filters.findIndex(item => item.key === filter) + (forward ? 1 : -1);
     if (index < 0 || index >= filters.length) return;
+    buzz(8);
     setFilter(filters[index].key);
     setSlide(current => ({ way: forward ? 'next' : 'prev', n: current.n + 1 }));
   };
-  const visible = products.filter(product => {
+  // 02. The gold pill measures the selected tab and glides there.
+  const tabs = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const box = tabs.current;
+    if (!box) return;
+    const measure = () => {
+      const active = box.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (active) setPill({ x: active.offsetLeft, y: active.offsetTop, w: active.offsetWidth, h: active.offsetHeight });
+    };
+    measure();
+    const watch = new ResizeObserver(measure); watch.observe(box);
+    return () => watch.disconnect();
+  }, [filter, t]);
+  // 09. Tapping a tab slides the products in from the side of that tab.
+  const pickTab = (key: CatalogFilter) => {
+    if (key === filter) return;
+    const from = filters.findIndex(item => item.key === filter), to = filters.findIndex(item => item.key === key);
+    buzz(8);
+    setFilter(key);
+    setSlide(current => ({ way: to > from ? 'next' : 'prev', n: current.n + 1 }));
+  };
+  // 10. Sort by price: the cards glide from their old places to their new ones.
+  const [sort, setSort] = useState<'default' | 'low' | 'high'>('default');
+  const grid = useRef<HTMLDivElement>(null);
+  const before = useRef<Map<string, DOMRect> | null>(null);
+  const pickSort = (value: typeof sort) => {
+    before.current = new Map([...(grid.current?.querySelectorAll<HTMLElement>('[data-card]') ?? [])].map(el => [el.dataset.card!, el.getBoundingClientRect()]));
+    setSort(value);
+  };
+  useLayoutEffect(() => {
+    const previous = before.current; before.current = null;
+    if (!previous || !grid.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    grid.current.querySelectorAll<HTMLElement>('[data-card]').forEach(el => {
+      const old = previous.get(el.dataset.card!); if (!old) return;
+      const now = el.getBoundingClientRect(), dx = old.left - now.left, dy = old.top - now.top;
+      if (dx || dy) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+  }, [sort]);
+  const cheapest = (product: Product) => Math.min(...product.quantities.map(item => product.price * item.multiplier));
+  const filtered = products.filter(product => {
     if (filter === 'favorites') return favorites.includes(product.id);
     return filter === 'all' || product.category === filter;
   });
+  const visible = sort === 'default' ? filtered : [...filtered].sort((a, b) => sort === 'low' ? cheapest(a) - cheapest(b) : cheapest(b) - cheapest(a));
   return (
     <section id="products" className="scroll-mt-6 px-5 py-12 text-[#f1dfb5] lg:px-10 lg:py-14">
       <div className="mx-auto max-w-7xl">
         <div className="mb-8 flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
           <div><span className="mb-3 block text-xs font-extrabold tracking-[.2em] text-[#d5a955]">{t(s.shelves)}</span><h2 className="font-display text-4xl text-[#f3dfae] sm:text-5xl">{t(s.products)}</h2><p className="mt-3 max-w-2xl text-zinc-300">{t(s.productIntro)}</p></div>
-          <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-black/70 p-1.5" role="tablist" aria-label={t(s.filterProducts)}>
-            {filters.map(item => <button key={item.key} role="tab" aria-selected={filter === item.key} onClick={() => setFilter(item.key)} className={`focus-ring rounded-full px-4 py-2.5 text-sm font-extrabold ${filter === item.key ? 'bg-[#d69b39] text-black' : 'text-[#d8c39a] hover:bg-white/10'}`}>{item.key === 'favorites' && <Star className="me-1 inline-block" size={14} aria-hidden="true" />}{t(item.label)}</button>)}
+          <div ref={tabs} className="catalog-tabs flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-black/70 p-1.5" role="tablist" aria-label={t(s.filterProducts)}>
+            {pill && <span className="tab-pill" aria-hidden="true" style={{ width: pill.w, height: pill.h, transform: `translate(${pill.x}px, ${pill.y}px)` }} />}
+            {filters.map(item => <button key={item.key} role="tab" aria-selected={filter === item.key} onClick={() => pickTab(item.key)} className={`focus-ring rounded-full px-4 py-2.5 text-sm font-extrabold ${filter === item.key ? 'text-black' : 'text-[#d8c39a] hover:bg-white/10'}`}>{item.key === 'favorites' && <Star className="me-1 inline-block" size={14} aria-hidden="true" />}{t(item.label)}</button>)}
           </div>
         </div>
         {filter === 'favorites' && visible.length === 0 && <p className="rounded-2xl border border-white/10 p-5">{t(text('المفضلة فارغة. اضغط على نجمة أي منتج لإضافته.', 'Your favorites list is empty. Select a product’s star to save it.'))}</p>}
-        <div key={slide.n} onTouchStart={event => { touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={onTouchEnd} style={{ '--slide-dir': dir === 'rtl' ? -1 : 1 } as CSSProperties} className={`grid min-h-40 grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4 ${slide.n ? `catalog-slide-${slide.way}` : ''}`}>{visible.map(product => <ProductCard key={product.id} product={product} favorite={favorites.includes(product.id)} onFavorite={() => onFavorite(product.id)} onAdd={onAdd} />)}</div>
+        <div className="catalog-sort mb-4 flex items-center gap-2">
+          <label htmlFor="catalog-sort" className="text-sm font-bold">{t(text('الترتيب', 'Sort'))}</label>
+          <select id="catalog-sort" value={sort} onChange={event => pickSort(event.target.value as typeof sort)} className="focus-ring rounded-full border px-3 py-2 text-sm font-bold">
+            <option value="default">{t(text('الافتراضي', 'Default'))}</option>
+            <option value="low">{t(text('السعر: الأقل أولاً', 'Price: low to high'))}</option>
+            <option value="high">{t(text('السعر: الأعلى أولاً', 'Price: high to low'))}</option>
+          </select>
+        </div>
+        <div ref={grid} key={slide.n} onTouchStart={event => { touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={onTouchEnd} style={{ '--slide-dir': dir === 'rtl' ? -1 : 1 } as CSSProperties} className={`grid min-h-40 grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4 ${slide.n ? `catalog-slide-${slide.way}` : ''}`}>{visible.map(product => <ProductCard key={product.id} product={product} favorite={favorites.includes(product.id)} onFavorite={() => onFavorite(product.id)} onAdd={onAdd} />)}</div>
       </div>
     </section>
   );
@@ -230,27 +288,54 @@ function Lightbox({ items, index, setIndex, close }: { items: GalleryItem[]; ind
 }
 
 type CartItem = { id: string; productId: string; quantityKey: string; count: number };
-function Cart({ open, close, cart, update, remove, clear, checkout }: { open: boolean; close: () => void; cart: CartItem[]; update: (id: string, delta: number) => void; remove: (id: string) => void; clear: () => void; checkout: () => void }) {
+/** 03. Prices count up or down to the new amount; screen readers get the final amount only. */
+function AnimatedMoney({ value, className }: { value: number; className?: string }) {
+  const { money } = useI18n();
+  const shown = useTweenedNumber(value);
+  return <span className={className}><span aria-hidden="true">{money(Math.round(shown * 100) / 100)}</span><span className="sr-only">{money(value)}</span></span>;
+}
+/** The title comes in word by word (whole words, so Arabic letters stay joined). */
+const heroWords = (line: string, start: number) => line.split(' ').map((word, index) => <span key={index}>{index > 0 && ' '}<span className="hero-word" style={{ '--w': start + index } as CSSProperties}>{word}</span></span>);
+function Cart({ open, close, cart, update, remove, clear, checkout, restored }: { open: boolean; close: () => void; cart: CartItem[]; update: (id: string, delta: number) => void; remove: (id: string) => void; clear: () => void; checkout: () => void; restored: string | null }) {
   const { t, s, money, dir } = useI18n();
   const total = cart.reduce((sum, item) => sum + (orderLine(item.productId, item.quantityKey)?.unitPrice ?? 0) * item.count, 0);
+  // Year-end offer: one propolis for every kilo of honey in the cart, by weight (two halves or four 250 g jars count).
+  const honeyKilos = cart.reduce((sum, item) => {
+    const product = products.find(entry => entry.id === item.productId);
+    return sum + (product?.category === 'honey' ? (product.quantities.find(q => q.key === item.quantityKey)?.multiplier ?? 0) * item.count : 0);
+  }, 0);
+  const gifts = offerRunning() ? Math.floor(honeyKilos + 1e-9) : 0;
   useEffect(() => {
     if (!open) return;
     const handler = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); }; document.addEventListener('keydown', handler); document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', handler); document.body.style.overflow = ''; };
   }, [open, close]);
-  if (!open) return null;
+  // 12. The drawer slides with a transition, so closing it half-way and opening again turns it around from where it is.
+  const [mounted, setMounted] = useState(open);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      const frame = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
+      return () => cancelAnimationFrame(frame);
+    }
+    setShown(false);
+    const timer = window.setTimeout(() => setMounted(false), 380);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+  if (!mounted) return null;
   return (
-    <div dir={dir} className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={t(s.shoppingCart)}>
-      <button className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={close} aria-label={t(s.close)} />
-      <aside className="relative flex h-full w-full max-w-md flex-col border-s border-white/10 bg-[#0a0a0a] shadow-2xl">
+    <div dir={dir} className={`cart-drawer fixed inset-0 z-50 flex justify-end ${shown ? 'is-open' : ''}`} role="dialog" aria-modal="true" aria-label={t(s.shoppingCart)} inert={!open}>
+      <button className="cart-drawer-backdrop absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={close} aria-label={t(s.close)} />
+      <aside className="cart-drawer-panel relative flex h-full w-full max-w-md flex-col border-s border-white/10 bg-[#0a0a0a] shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/10 p-5"><h2 className="font-display text-xl text-[#f3dfae]">{t(s.shoppingCart)}</h2><button onClick={close} aria-label={t(s.close)}><X /></button></div>
         <div className="flex-1 overflow-y-auto p-5">{cart.length === 0 ? <div className="flex h-full flex-col items-center justify-center text-zinc-500"><ShoppingCart size={48} className="mb-4 opacity-20" /><p>{t(s.emptyCart)}</p></div> :
           <div className="grid gap-4">{cart.map(item => {
             const line = orderLine(item.productId, item.quantityKey);
             if (!line) return null;
-            return <div key={item.id} className="flex gap-3 rounded-xl border border-white/5 bg-[#141414] p-3"><img src={line.thumb} loading="lazy" decoding="async" alt={t(line.name)} className="h-20 w-20 rounded-lg bg-[#050505] object-contain p-2" /><div className="flex min-w-0 flex-1 flex-col justify-between"><div><h3 className="font-bold text-[#f2dfb3]">{t(line.name)}</h3><div className="text-xs text-[#d5a955]">{t(line.size)}</div></div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex items-center gap-2 rounded-lg bg-[#050505] px-2 py-1"><button onClick={() => update(item.id, -1)} aria-label={t(s.decrease)}><Minus size={14} /></button><span>{item.count}</span><button onClick={() => update(item.id, 1)} aria-label={t(s.increase)}><Plus size={14} /></button></div><strong className="text-[#efbd4f]">{money(line.unitPrice * item.count)}</strong><HoldToConfirm onConfirm={() => remove(item.id)} holdMs={650} className="hold-bin" label={t(s.remove)} hint={t(text('اضغط مطوّل للحذف', 'Press and hold to remove'))}><Trash2 size={16} /></HoldToConfirm></div></div></div>;
+            return <div key={item.id} className={`flex gap-3 rounded-xl border border-white/5 bg-[#141414] p-3 ${restored === item.id || restored === '*' ? 'cart-line-back' : ''}`}><img src={line.thumb} loading="lazy" decoding="async" alt={t(line.name)} className="h-20 w-20 rounded-lg bg-[#050505] object-contain p-2" /><div className="flex min-w-0 flex-1 flex-col justify-between"><div><h3 className="font-bold text-[#f2dfb3]">{t(line.name)}</h3><div className="text-xs text-[#d5a955]">{t(line.size)}</div></div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex items-center gap-2 rounded-lg bg-[#050505] px-2 py-1"><button onClick={() => update(item.id, -1)} aria-label={t(s.decrease)} className="cart-step"><Minus size={14} /></button><span>{item.count}</span><button onClick={() => update(item.id, 1)} aria-label={t(s.increase)} className="cart-step"><Plus size={14} /></button></div><strong className="text-[#efbd4f]"><AnimatedMoney value={line.unitPrice * item.count} /></strong><HoldToConfirm onConfirm={() => remove(item.id)} holdMs={650} className="hold-bin" label={t(s.remove)} hint={t(text('اضغط مطوّل للحذف', 'Press and hold to remove'))}><Trash2 size={16} /></HoldToConfirm></div></div></div>;
           })}</div>}</div>
-        {cart.length > 0 && <div className="border-t border-white/10 p-5"><div className="mb-4 flex items-center justify-between font-bold"><span>{t(s.total)}</span><span className="font-display text-2xl text-[#efbd4f]">{money(total)}</span></div><button type="button" onClick={checkout} data-testid="button-checkout" className="honey-button focus-ring flex w-full items-center justify-center gap-2 rounded-xl bg-[#d69b39] py-3.5 font-extrabold text-black">{t(text('إتمام الطلب', 'Checkout'))} <ShoppingCart size={18} /></button><div className="mt-3"><SlideToConfirm key={cart.length} dir={dir} label={t(text('اسحب لتفريغ السلة', 'Slide to empty the cart'))} onConfirm={clear} /></div></div>}
+        {cart.length > 0 && <div className="border-t border-white/10 p-5">{gifts > 0 && <p className="cart-gift mb-4"><Gift size={18} aria-hidden="true" />{t(text(`هديتك: ${gifts} عكبر مع الطلب (عرض نهاية السنة)`, `Your gift: ${gifts} propolis with this order (year-end offer)`))}</p>}<div className="mb-4 flex items-center justify-between font-bold"><span>{t(s.total)}</span><AnimatedMoney value={total} className="font-display text-2xl text-[#efbd4f]" /></div><button type="button" onClick={checkout} data-testid="button-checkout" className="honey-button focus-ring flex w-full items-center justify-center gap-2 rounded-xl bg-[#d69b39] py-3.5 font-extrabold text-black">{t(text('إتمام الطلب', 'Checkout'))} <ShoppingCart size={18} /></button><div className="mt-3"><SlideToConfirm key={cart.length} dir={dir} label={t(text('اسحب لتفريغ السلة', 'Slide to empty the cart'))} onConfirm={clear} /></div></div>}
       </aside>
     </div>
   );
@@ -259,6 +344,13 @@ function Cart({ open, close, cart, update, remove, clear, checkout }: { open: bo
 function Offers({ onAdd }: { onAdd: (bundle: Bundle) => void }) {
   const { t, money } = useI18n();
   const offers = bundles;
+  // 04. Tapping a bundle's poster grows the card so the poster can be read; tapping again folds it back.
+  const [open, setOpen] = useState<string | null>(null);
+  const toggle = (id: string) => {
+    const change = () => setOpen(current => current === id ? null : id);
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (doc.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(() => flushSync(change)); else change();
+  };
   return (
     <section id="offers" aria-labelledby="offers-title" className="scroll-mt-6 px-5 pb-6 pt-12 lg:px-10">
       <div className="mx-auto max-w-7xl">
@@ -266,20 +358,20 @@ function Offers({ onAdd }: { onAdd: (bundle: Bundle) => void }) {
           <span className="bundle-gift grid h-12 w-12 shrink-0 place-items-center rounded-2xl" aria-hidden="true"><Gift size={27} /></span>
           {t(offersLabel)}
         </h2>
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="bundle-grid grid grid-cols-2 gap-3 sm:gap-5">
           {offers.map(offer => (
-            <article key={offer.image} className="bundle-offer grid items-center gap-5 overflow-hidden rounded-3xl border p-5 sm:grid-cols-[1fr_minmax(0,11rem)] sm:p-6">
-              <div>
-                <h3 className="font-display text-3xl font-extrabold">{t(offer.name)}</h3>
-                <p className="mt-2 leading-relaxed">{t(offer.description)}</p>
-                <strong className="bundle-price mt-4 block font-display text-3xl">{money(offer.price)}</strong>
-                <button type="button" onClick={() => onAdd(offer)} className="honey-button focus-ring mt-4 inline-flex items-center gap-2 rounded-xl px-5 py-3 font-extrabold">
+            <article key={offer.image} style={{ viewTransitionName: `offer-${offer.id}` } as CSSProperties} className={`bundle-offer grid content-start items-center gap-3 overflow-hidden rounded-3xl border p-3 sm:gap-5 sm:p-6 ${open === offer.id ? 'is-expanded col-span-2 sm:grid-cols-[1fr_minmax(0,22rem)]' : 'lg:grid-cols-[1fr_minmax(0,11rem)]'}`}>
+              <div className="order-2 lg:order-none">
+                <h3 className="font-display text-xl font-extrabold sm:text-3xl">{t(offer.name)}</h3>
+                <p className="mt-1 text-sm leading-relaxed sm:mt-2 sm:text-base">{t(offer.description)}</p>
+                <strong className="bundle-price mt-2 block font-display text-2xl sm:mt-4 sm:text-3xl">{money(offer.price)}</strong>
+                <button type="button" onClick={() => onAdd(offer)} className="honey-button focus-ring mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-extrabold sm:mt-4 sm:w-auto sm:px-5 sm:text-base">
                   {t(text('أضف البكج للسلة', 'Add bundle to cart'))} <ShoppingCart size={18} aria-hidden="true" />
                 </button>
               </div>
-              <div className={`bundle-photo mx-auto w-full max-w-52 overflow-hidden rounded-2xl ${offer.artworkClass}`}>
+              <button type="button" onClick={() => toggle(offer.id)} aria-expanded={open === offer.id} aria-label={t(open === offer.id ? text('صغّر صورة البكج', 'Show the bundle poster smaller') : text('كبّر صورة البكج', 'Show the bundle poster bigger'))} style={{ viewTransitionName: `offer-photo-${offer.id}` } as CSSProperties} className={`bundle-photo focus-ring order-1 mx-auto block w-full lg:order-none cursor-zoom-in overflow-hidden rounded-2xl ${open === offer.id ? 'max-w-sm cursor-zoom-out' : 'max-w-52'} ${offer.artworkClass}`}>
                 <img src={offer.image} alt={t(offer.name)} width="650" height="1165" loading="lazy" decoding="async" className="block h-auto w-full" />
-              </div>
+              </button>
             </article>
           ))}
         </div>
@@ -291,7 +383,37 @@ function Offers({ onAdd }: { onAdd: (bundle: Bundle) => void }) {
 function Home() {
   const { t, s, language, dir } = useI18n();
   const [menu, setMenu] = useState(false);
-  const [filter, setFilter] = useState<CatalogFilter>('all');
+  // 12. The product tab you picked is remembered for this visit, so coming back from a product page lands where you were.
+  const [filter, setFilterState] = useState<CatalogFilter>(() => {
+    try { const saved = window.sessionStorage.getItem('naqaa-filter'); return (['all', 'honey', 'bee', 'dermoder', 'favorites'] as string[]).includes(saved ?? '') ? saved as CatalogFilter : 'all'; } catch { return 'all'; }
+  });
+  const setFilter = (key: CatalogFilter) => {
+    setFilterState(key);
+    try { window.sessionStorage.setItem('naqaa-filter', key); } catch { /* still works for this page */ }
+  };
+  // A tap on a jar at the top of the page scrolls down to that product's card and lights it up.
+  useEffect(() => {
+    const show = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      if (filter !== 'all' && filter !== 'honey') setFilter('all');
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+        const card = document.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"]`);
+        if (!card) return;
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+        // A gold ring that glows and fades once the card has scrolled into place (Web Animations, so a re-render
+        // can never cut it short).
+        const glow = '0 0 0 6px rgb(243 194 90 / .6), 0 0 44px rgb(243 194 90 / .45)';
+        card.animate(reduce
+          ? [{ boxShadow: '0 0 0 4px #f3c25a' }, { boxShadow: '0 0 0 4px #f3c25a' }]
+          : [{ boxShadow: '0 0 0 0 rgb(243 194 90 / 0)', transform: 'scale(1)' }, { boxShadow: glow, transform: 'scale(1.04)', offset: .15 }, { boxShadow: glow, transform: 'scale(1.02)', offset: .6 }, { boxShadow: '0 0 0 0 rgb(243 194 90 / 0)', transform: 'scale(1)' }],
+          { duration: 3000, delay: reduce ? 0 : 450, easing: 'ease-out' });
+        window.setTimeout(() => card.querySelector<HTMLElement>('.honey-button')?.focus({ preventScroll: true }), 900);
+      }));
+    };
+    window.addEventListener('naqaa:show-product', show);
+    return () => window.removeEventListener('naqaa:show-product', show);
+  });
   const [lightbox, setLightbox] = useState<{ items: GalleryItem[]; index: number } | null>(null);
   const [favorites, setFavorites] = useState(readFavorites);
   useEffect(() => {
@@ -320,19 +442,62 @@ function Home() {
     const id = `${productId}-${quantityKey}`;
     setCart(current => current.some(item => item.id === id) ? current.map(item => item.id === id ? { ...item, count: Math.min(MAX_QTY, item.count + 1) } : item) : [...current, { id, productId, quantityKey, count: 1 }]);
     setCartAnimation(current => current + 1);
+    window.dispatchEvent(new Event('naqaa:cart-add')); // the bee flies down to the cart
     const line = orderLine(productId, quantityKey)!;
     toast({ title: t(s.added), description: `${t(line.name)} · ${t(line.size)}`, duration: 2500, className: 'border-[#d69b39]/40 bg-white text-[#49351e]', action: <ToastAction altText={t(s.openCart)} onClick={() => setCartOpen(true)} className="border-[#d69b39]/50 bg-[#d69b39] font-extrabold text-black">{t(s.openCart)}</ToastAction> });
   };
   const nav = [{ href: '#products', label: s.honey, filter: 'honey' as FilterKey }, { href: '#products', label: s.beeProducts, filter: 'bee' as FilterKey }, { href: '#products', label: s.dermoder, filter: 'dermoder' as FilterKey }, { href: '#offers', label: offersLabel }, { href: '#our-shop', label: s.shop }, { href: '#location', label: s.location }, { href: '#contact', label: s.contact }].map(item => ({ ...item, onSelect: item.filter ? () => setFilter(item.filter) : undefined }));
   const add = (product: Product, quantityKey: string) => addLine(product.id, quantityKey);
+  // The year-end offer's kilo picker puts several jars in at once: one bump of the cart, no toast (it confirms itself).
+  const [giftOpen, setGiftOpen] = useState(false);
+  const addLines = (lines: { productId: string; quantityKey: string }[]) => {
+    setCart(current => lines.reduce((items, { productId, quantityKey }) => {
+      const id = `${productId}-${quantityKey}`;
+      return items.some(item => item.id === id) ? items.map(item => item.id === id ? { ...item, count: Math.min(MAX_QTY, item.count + 1) } : item) : [...items, { id, productId, quantityKey, count: 1 }];
+    }, current));
+    setCartAnimation(current => current + 1);
+    window.dispatchEvent(new Event('naqaa:cart-add'));
+  };
+  // 13. Removing a line or emptying the cart can be undone from the message; the line drops back where it was.
+  const [restored, setRestored] = useState<string | null>(null);
+  useEffect(() => {
+    if (!restored) return;
+    const timer = window.setTimeout(() => setRestored(null), 600);
+    return () => window.clearTimeout(timer);
+  }, [restored]);
+  const undoToast = (title: Localized, description: string, undo: () => void) => toast({
+    title: t(title), description, duration: 5000, className: 'border-[#d69b39]/40 bg-white text-[#49351e]',
+    action: <ToastAction altText={t(text('تراجع', 'Undo'))} onClick={undo} className="border-[#d69b39]/50 bg-[#d69b39] font-extrabold text-black">{t(text('تراجع', 'Undo'))}</ToastAction>,
+  });
+  const removeLine = (id: string) => {
+    const index = cart.findIndex(item => item.id === id);
+    if (index < 0) return;
+    const removed = cart[index];
+    const line = orderLine(removed.productId, removed.quantityKey);
+    setCart(items => items.filter(item => item.id !== id));
+    undoToast(text('انحذف من السلة', 'Removed from cart'), line ? `${t(line.name)} · ${t(line.size)}` : '', () => {
+      setCart(items => items.some(item => item.id === id) ? items : [...items.slice(0, index), removed, ...items.slice(index)]);
+      setRestored(id);
+    });
+  };
+  const clearCart = () => {
+    const before = cart;
+    setCart([]);
+    undoToast(text('تم تفريغ السلة', 'Cart emptied'), '', () => { setCart(items => items.length ? items : before); setRestored('*'); });
+  };
   const ArrowForward = dir === 'rtl' ? ArrowLeft : ArrowRight;
   return (
     <main id="top" dir={dir} className="storefront-light overflow-hidden">
       <ScrollBee />
-      <Cart open={cartOpen} close={() => setCartOpen(false)} cart={cart} update={(id, delta) => setCart(items => items.map(item => item.id === id ? { ...item, count: Math.min(MAX_QTY, Math.max(1, item.count + delta)) } : item))} remove={id => setCart(items => items.filter(item => item.id !== id))} clear={() => setCart([])} checkout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
+      <IntroSplash />
+      <Cart open={cartOpen} close={() => setCartOpen(false)} cart={cart} update={(id, delta) => setCart(items => items.map(item => item.id === id ? { ...item, count: Math.min(MAX_QTY, Math.max(1, item.count + delta)) } : item))} remove={removeLine} clear={clearCart} restored={restored} checkout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
+      <KiloGift open={giftOpen} close={() => setGiftOpen(false)} addLines={addLines} checkout={() => setCheckoutOpen(true)} openCart={() => setCartOpen(true)} />
       {checkoutOpen && <Checkout cart={cart} onClose={() => setCheckoutOpen(false)} onPlaced={() => setCart([])} whatsappHref={whatsapp} />}
       {/* Floating cart + social dock stay on screen all the time; the cart drawer and lightbox (z-50) simply cover them. */}
-      <button type="button" onClick={() => setCartOpen(true)} aria-label={t(s.openCart)} data-testid="button-floating-cart" className="floating-cart focus-ring fixed end-4 z-40 flex items-center gap-2 rounded-full border border-[#b77c24]/30 bg-[#d99c37] px-3 py-3.5 font-bold text-[#241a0f] shadow-xl transition-transform hover:-translate-y-1 sm:end-6 sm:gap-3 sm:px-5">
+      <button type="button" onClick={() => setCartOpen(true)} onDragOver={event => { if (!event.dataTransfer.types.includes('application/x-naqaa')) return; event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; event.currentTarget.classList.add('is-drop-target'); }} onDragLeave={event => event.currentTarget.classList.remove('is-drop-target')} onDrop={event => {
+        event.preventDefault(); event.currentTarget.classList.remove('is-drop-target'); document.documentElement.classList.remove('naqaa-dragging');
+        try { const { id, key } = JSON.parse(event.dataTransfer.getData('application/x-naqaa')); if (typeof id === 'string' && typeof key === 'string' && orderLine(id, key)) addLine(id, key); } catch { /* not one of our products */ }
+      }} aria-label={t(s.openCart)} data-testid="button-floating-cart" className="floating-cart focus-ring fixed end-4 z-40 flex items-center gap-2 rounded-full border border-[#b77c24]/30 bg-[#d99c37] px-3 py-3.5 font-bold text-[#241a0f] shadow-xl transition-transform hover:-translate-y-1 sm:end-6 sm:gap-3 sm:px-5">
         <ShoppingCart key={cartAnimation} size={22} className={cartAnimation ? "cart-added-icon" : undefined} aria-hidden="true" />
         <span className="cart-label">{t(s.cart)}</span>
         <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-white px-2 text-sm" dir="ltr">{cart.reduce((sum, item) => sum + item.count, 0)}</span>
@@ -365,40 +530,45 @@ function Home() {
         {menu && <nav className="border-t border-white/5 bg-[#050505] px-5 pb-5 2xl:hidden" aria-label={t(s.mobileNav)}>{nav.map(item => <a key={item.href + t(item.label)} href={item.href} onClick={() => { if (item.filter) setFilter(item.filter); setMenu(false); }} className="focus-ring block border-b border-white/5 py-3 font-bold text-[#f4db9a]">{t(item.label)}</a>)}</nav>}
       </header>
 
-      <section className="shop-hero relative overflow-hidden text-[#f7e4b5]">
-        <img src={galleryPreview(gallery[0].src)} alt="" fetchPriority="low" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-[.08]" /><div className="absolute inset-0 hero-shade" />
-        <div className="hero-gold-glow" aria-hidden="true" />
+      {/* The top of the home page: the shop's title, and every honey passing by then standing on the shop shelves. */}
+      <section className="shop-hero shop-hero-photo relative overflow-hidden text-[#f7e4b5]">
+        <HoneyBackdrop />
         <FlyingBees />
-        <div dir="rtl" className="hero-layout relative z-10 mx-auto max-w-7xl px-5 lg:px-10"><div dir={dir} className="hero-copy min-w-0 animate-rise-in"><p className="mb-4 flex items-center gap-3 text-sm font-bold tracking-[.12em] text-[#f0c56d]"><span className="h-px w-12 bg-[#f0c56d]" />{t(s.jordan)}</p><h1 className="hero-title text-[#edb547]">{t(s.brand)}<span className="block text-[.55em] text-white">{t(s.heroSub)}</span></h1><p className="hero-description mt-5 max-w-lg text-zinc-300">{t(s.heroCopy)}</p>
-          <div className="mt-6 flex flex-wrap items-center gap-3"><a href={googleReviewsUrl} target="_blank" rel="noreferrer" className="google-review-button glass-button focus-ring inline-flex items-center gap-2 rounded-xl border px-4 py-3.5 font-bold transition hover:-translate-y-0.5"><Star size={18} fill="currentColor" className="text-[#f0c56d]" aria-hidden="true" />{t(s.googleReviews)}</a></div>
-          <div className="hero-verse mt-3 w-full max-w-full text-center">
-            <p lang="ar" dir="rtl" className="font-quran text-[2.6rem] leading-[1.7] text-[#f3d58d] [text-shadow:0_0_36px_rgba(224,175,76,.35)] lg:text-5xl">﴿فِيهِ شِفَاءٌ لِلنَّاسِ﴾</p>
-            {language === 'en' && <p className="text-base italic leading-7 text-[#d9c394]">{t(s.quranTranslation)}</p>}
+        <div dir={dir} className="shelf-grid relative z-10 mx-auto max-w-7xl px-5 lg:px-10">
+          <div className="shelf-intro">
+            <h1 className="hero-tagline"><span className="hero-brand">{heroWords(t(s.brand), 0)}</span><span className="block">{heroWords(t(s.heroSub), 2)}</span></h1>
+            <p className="hero-sub">{t(s.heroCopy)}</p>
           </div>
-          <nav className="mt-5" aria-label={t(s.quickBrowse)}>
-            <span className="mb-2 block text-xs font-bold text-[#72572b]">{t(s.quickBrowse)}</span>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { key: 'honey' as FilterKey, label: s.honey, image: productThumbnail(products[0].id) },
-                { key: 'bee' as FilterKey, label: s.beeProducts, image: productThumbnail('royal-jelly') },
-                { key: 'dermoder' as FilterKey, label: s.dermoder, image: productThumbnail(products.find(product => product.category === 'dermoder')!.id) },
-              ].map(item => <a key={item.key} href="#products" onClick={() => setFilter(item.key)} data-testid={`link-quick-category-${item.key}`} className="quick-category focus-ring flex flex-col items-center gap-2 rounded-2xl border p-2.5 text-center text-xs font-bold transition-colors hover:-translate-y-0.5 sm:text-sm"><img src={item.image} alt="" decoding="async" fetchPriority="low" className="h-14 w-full rounded-lg object-contain" /><span>{t(item.label)}</span></a>)}
+          <HoneyStage />
+          <div className="shelf-aside">
+            <YearEndOffer onOrder={() => setGiftOpen(true)} />
+            <div className="hero-actions">
+              <a href={googleReviewsUrl} target="_blank" rel="noreferrer" className="google-review-button glass-button focus-ring inline-flex items-center gap-2 rounded-full border px-5 py-3 font-bold"><Star size={18} fill="currentColor" className="text-[#f0c56d]" aria-hidden="true" />{t(s.googleReviews)}</a>
             </div>
-          </nav>
-        </div>
-          <div className="hero-visual flex min-w-0 flex-col items-center">
-            <a href="/images/quality-seal-black.jpg" className="hero-seal focus-ring flex min-w-0 items-center gap-3">
-            <div className="hero-seal-image relative aspect-square overflow-hidden rounded-full border border-[#d5a955]/50 bg-[#111] shadow-[0_8px_28px_rgba(213,169,85,.18)]">
-              <img src="/images/quality-seal-preview.webp" loading="lazy" decoding="async" alt={t(text('ختم نقابة النحالين الأردنيين ورمز QR للتتبع', 'Jordanian Beekeepers Association seal and traceability QR code'))} className="absolute h-auto max-w-none" style={{ width: '160%', left: '-33.33%', top: '-63.33%' }} />
-            </div>
-            <div dir="ltr" className="mt-2 flex items-center justify-center gap-2">
-              <strong className="text-base font-semibold text-[#d9c394] lg:text-lg">{t(text('الفحص المخبري', 'Laboratory testing'))}</strong>
-              <img src="/images/lab-arrow-gold.png" alt="" aria-hidden="true" className="h-12 w-9 object-contain" />
-            </div>
+            <ul className="hero-benefits">
+              <li><span className="hero-tick"><Check size={14} strokeWidth={3} aria-hidden="true" /></span>{t(text('عسل طبيعي ١٠٠٪ من أجود الأنواع', '100% natural honey, carefully selected'))}</li>
+              <li><span className="hero-tick"><Check size={14} strokeWidth={3} aria-hidden="true" /></span>{t(text('مفحوص بالمختبر ومختوم من نقابة النحالين', 'Lab tested and sealed by the beekeepers association'))}</li>
+              <li><span className="hero-tick"><Check size={14} strokeWidth={3} aria-hidden="true" /></span>{t(text('توصيل لكل محافظات الأردن', 'Delivery to every city in Jordan'))}</li>
+            </ul>
+            <p lang="ar" dir="rtl" className="hero-verse-line font-quran">﴿فِيهِ شِفَاءٌ لِلنَّاسِ﴾</p>
+            {language === 'en' && <p className="-mt-1 text-sm italic text-[#e9d6a8]">{t(s.quranTranslation)}</p>}
+            <a href="https://www.jbka.org.jo/JBKA/showResult.php?id=NDAxNjIzODYzMDExODg5NDg" target="_blank" rel="noopener noreferrer" className="hero-proof focus-ring">
+              <span className="hero-proof-seal"><img src="/images/quality-seal-preview.webp" alt="" decoding="async" /></span>
+              <span><strong>{t(text('ختم الفحص المخبري', 'Lab test seal'))}</strong><small>{t(text('نقابة النحالين الأردنيين', 'Jordanian Beekeepers Association'))}</small></span>
             </a>
+            <span dir="ltr" className="hero-domain">www.honeynaqaa.com</span>
           </div>
         </div>
       </section>
+      <nav className="hero-quick-strip px-5" aria-label={t(s.quickBrowse)}>
+        <div className="mx-auto grid max-w-md grid-cols-3 gap-2">
+          {[
+            { key: 'honey' as FilterKey, label: s.honey, image: productThumbnail(products[0].id) },
+            { key: 'bee' as FilterKey, label: s.beeProducts, image: productThumbnail('royal-jelly') },
+            { key: 'dermoder' as FilterKey, label: s.dermoder, image: productThumbnail(products.find(product => product.category === 'dermoder')!.id) },
+          ].map(item => <a key={item.key} href="#products" onClick={() => setFilter(item.key)} data-testid={`link-quick-category-${item.key}`} className="quick-category focus-ring flex flex-col items-center gap-2 rounded-2xl border p-2.5 text-center text-xs font-bold transition-colors hover:-translate-y-0.5 sm:text-sm"><img src={item.image} alt="" decoding="async" fetchPriority="low" className="h-14 w-full rounded-lg object-contain" /><span>{t(item.label)}</span></a>)}
+        </div>
+      </nav>
 
       <Offers onAdd={bundle => addLine(bundle.id, BUNDLE_KEY)} />
 

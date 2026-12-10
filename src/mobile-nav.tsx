@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Facebook, HelpCircle, Instagram, Menu, MapPin, MessageCircle, Phone, Search, ShoppingCart, Truck, X } from 'lucide-react';
+import { BookOpen, Facebook, HelpCircle, Instagram, MapPin, MessageCircle, Phone, Search, ShoppingCart, Truck, X } from 'lucide-react';
 import { text, useI18n } from '@/i18n';
 import { productPath, productThumbnail, products, studioShots } from './products';
 import { buzz, CopyButton } from './button-effects';
@@ -63,7 +63,7 @@ function SearchSheet({ close }: { close: () => void }) {
 }
 
 /**
- * Phone-only bottom bar: a floating pill that shrinks while scrolling down, grows into the full menu,
+ * Phone-only bottom bar: a floating pill that shrinks while scrolling down (labels tuck away), grows into the full menu,
  * and keeps search, WhatsApp and the cart under the thumb. Desktop keeps the header and floating cart.
  */
 export function MobileDock({ links, cartCount, cartBump, openCart, whatsappHref, facebookUrl, instagramUrl, mapUrl, phone }: { links: DockLink[]; cartCount: number; cartBump: number; openCart: () => void; whatsappHref: string; facebookUrl: string; instagramUrl: string; mapUrl: string; phone: string }) {
@@ -71,6 +71,19 @@ export function MobileDock({ links, cartCount, cartBump, openCart, whatsappHref,
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [order, setOrder] = useState(false);
+  // 1. Shrinks while scrolling down to read, comes back the moment the visitor scrolls up.
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY, delta = y - last;
+      if (Math.abs(delta) < 6) return;
+      setCompact(y > 140 && delta > 0);
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   useEffect(() => {
     if (!menu && !order) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') { setMenu(false); setOrder(false); } };
@@ -88,7 +101,7 @@ export function MobileDock({ links, cartCount, cartBump, openCart, whatsappHref,
     <>
       {search && <SearchSheet close={() => setSearch(false)} />}
       {(menu || order) && <div className="fixed inset-0 z-40 bg-[rgb(20_12_4/.5)] md:hidden" onClick={() => { setMenu(false); setOrder(false); }} aria-hidden="true" />}
-      <div dir={dir} className={`mobile-dock fixed inset-x-0 bottom-0 z-40 md:hidden ${menu ? 'mobile-dock-open' : ''}`}>
+      <div dir={dir} className={`mobile-dock fixed inset-x-0 bottom-0 z-40 md:hidden ${menu ? 'mobile-dock-open' : ''} ${compact && !menu && !order ? 'mobile-dock-compact' : ''}`}>
         <nav className="mobile-dock-shell" aria-label={t(text('تنقل سريع', 'Quick navigation'))}>
           {/* The menu opens upward out of the bar instead of covering the page. */}
           <div className="mobile-dock-menu" aria-hidden={!menu} inert={!menu}><div>
@@ -104,13 +117,13 @@ export function MobileDock({ links, cartCount, cartBump, openCart, whatsappHref,
             </div>
           </div></div>
           <div className="mobile-dock-bar">
-            <button type="button" onClick={() => { setOrder(false); setMenu(open => !open); }} aria-expanded={menu} className={item}>
-              {menu ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}<span>{t(menu ? text('إغلاق', 'Close') : text('القائمة', 'Menu'))}</span>
+            <button type="button" onClick={() => { buzz(8); setOrder(false); setMenu(open => !open); }} aria-expanded={menu} className={item}>
+              <span className={`morph-burger ${menu ? 'is-open' : ''}`} aria-hidden="true"><i /><i /><i /></span><span>{t(menu ? text('إغلاق', 'Close') : text('القائمة', 'Menu'))}</span>
             </button>
-            <button type="button" onClick={() => { setMenu(false); setOrder(false); setSearch(true); }} className={item}>
+            <button type="button" onClick={() => { buzz(8); setMenu(false); setOrder(false); setSearch(true); }} className={item}>
               <Search size={22} aria-hidden="true" /><span>{t(text('بحث', 'Search'))}</span>
             </button>
-            <a href="#products" onClick={() => { setMenu(false); setOrder(false); }} className={item}>
+            <a href="#products" onClick={() => { buzz(8); setMenu(false); setOrder(false); }} className={item}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3h8M9 3v2.5C6.5 6.5 5 8.6 5 11v7a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-7c0-2.4-1.5-4.5-4-5.5V3" /><path d="M5 13h14" /></svg><span>{t(text('المنتجات', 'Products'))}</span>
             </a>
             <div className="dock-order">
@@ -125,7 +138,7 @@ export function MobileDock({ links, cartCount, cartBump, openCart, whatsappHref,
               </button>
             </div>
             {/* The cart is a honeycomb cell that fills with honey once something is in it. */}
-            <button type="button" onClick={() => { setMenu(false); setOrder(false); openCart(); }} aria-label={`${t(text('السلة', 'Cart'))}: ${cartCount}`} className={`${item} dock-cart ${cartCount ? 'has-items' : ''}`}>
+            <button type="button" onClick={() => { buzz(8); setMenu(false); setOrder(false); openCart(); }} aria-label={`${t(text('السلة', 'Cart'))}: ${cartCount}`} className={`${item} dock-cart ${cartCount ? 'has-items' : ''}`}>
               <span key={cartBump} className={`dock-cell ${cartBump ? 'is-filling' : ''}`} aria-hidden="true">
                 <svg viewBox="0 0 40 44"><path d="M20 2 37 11.5v21L20 42 3 32.5v-21Z" /></svg>
                 <b dir="ltr">{cartCount || <ShoppingCart size={16} />}</b>

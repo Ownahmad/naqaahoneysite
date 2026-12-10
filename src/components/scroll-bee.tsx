@@ -39,7 +39,7 @@ function BeeIcon() {
 }
 
 /**
- * Fixed, click-through canvas with a 3D bee that follows the shopper down and back up the page.
+ * Fixed, click-through canvas with a 3D bee that flies around the page on its own and carries each new cart item to the cart.
  * three.js and the 3 MB model only load after the page has finished loading, so the shop itself
  * stays fast. Skipped only when the browser has no WebGL.
  * A small X button flies beside the bee; pressing it hides the bee and remembers that choice.
@@ -77,13 +77,19 @@ export function ScrollBee() {
       }).catch(err => console.warn('Scroll bee unavailable', err));
     };
     const idle = (cb: () => void) => (typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(cb, { timeout: 2500 }) : setTimeout(cb, 600));
-    const onLoad = () => idle(begin);
+    // The bee model is ~3 MB: wait until the page has opened and the top of the page has its pictures, then start
+    // on the first scroll (when the bee is wanted) or after 5 s, whichever comes first.
+    let started = false, timer: number | undefined;
+    const go = () => { if (started) return; started = true; window.removeEventListener('scroll', go); window.clearTimeout(timer); idle(begin); };
+    const onLoad = () => { window.addEventListener('scroll', go, { once: true, passive: true }); timer = window.setTimeout(go, 5000); };
     if (document.readyState === 'complete') onLoad();
     else window.addEventListener('load', onLoad, { once: true });
 
     return () => {
       cancelled = true;
       window.removeEventListener('load', onLoad);
+      window.removeEventListener('scroll', go);
+      window.clearTimeout(timer);
       stop?.();
     };
   }, [hidden]);

@@ -110,3 +110,45 @@ export function BouncySwitch({ on, onToggle, label, disabled }: { on: boolean; o
     </button>
   );
 }
+
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** 03. Counts smoothly from the old number to the new one. A new value mid-count starts from where the count is now. */
+export function useTweenedNumber(value: number, ms = 450) {
+  const [shown, setShown] = useState(value);
+  const current = useRef(value);
+  useEffect(() => {
+    const from = current.current;
+    if (from === value || reducedMotion()) { current.current = value; setShown(value); return; }
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const p = Math.min(1, (now - start) / ms), eased = 1 - Math.pow(1 - p, 3);
+      current.current = from + (value - from) * eased;
+      setShown(current.current);
+      if (p < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value, ms]);
+  return shown;
+}
+
+/** 05. Magnetic button: leans toward the mouse a little, then springs back. Mouse only, off for reduced motion. */
+export function useMagnetic<T extends HTMLElement>(strength = .3, max = 10) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !window.matchMedia('(hover: hover) and (pointer: fine)').matches || reducedMotion()) return;
+    const move = (event: globalThis.PointerEvent) => {
+      const box = el.getBoundingClientRect();
+      const clamp = (n: number) => Math.max(-max, Math.min(max, n));
+      el.style.setProperty('--mag-x', clamp((event.clientX - box.left - box.width / 2) * strength) + 'px');
+      el.style.setProperty('--mag-y', clamp((event.clientY - box.top - box.height / 2) * strength) + 'px');
+    };
+    const leave = () => { el.style.setProperty('--mag-x', '0px'); el.style.setProperty('--mag-y', '0px'); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerleave', leave);
+    return () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerleave', leave); };
+  }, [strength, max]);
+  return ref;
+}

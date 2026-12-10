@@ -87,3 +87,68 @@
   -webkit-backdrop-filter: blur(14px) saturate(170%); backdrop-filter: blur(14px) saturate(170%);
 }
 @media (prefers-reduced-motion: reduce) { .lang-knob { transition: none; } }
+
+/* 01. Buttons give a little when pressed and spring back on release. */
+:is(.hero-shop-button, .google-review-button, .quick-category, .dock-order-actions a, .dock-menu-social a, .catalog-tabs [role="tab"], .cart-step) {
+  transform: translate(var(--mag-x, 0px), var(--mag-y, 0px)) scale(var(--press, 1));
+  transition: transform .45s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s ease, background-color .2s, color .2s;
+}
+:is(.hero-shop-button, .google-review-button, .quick-category, .dock-order-actions a, .dock-menu-social a, .catalog-tabs [role="tab"], .cart-step):active { --press: .94; transition-duration: .08s; }
+.hero-shop-button:hover { --mag-lift: -2px; }
+
+/* 02. Product tabs: one gold pill glides to the tab you pick (a transition, so a quick second tap turns it around mid-way). */
+.catalog-tabs { position: relative; isolation: isolate; }
+.catalog-tabs [role="tab"] { position: relative; z-index: 1; }
+.storefront-light .catalog-tabs [role="tab"][aria-selected="true"], .catalog-tabs [role="tab"][aria-selected="true"] { background-color: transparent; }
+.tab-pill {
+  position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px; background: var(--store-gold, #d69b39);
+  box-shadow: 0 4px 14px rgb(140 90 20 / .25); pointer-events: none;
+  transition: transform .45s cubic-bezier(.3, 1.3, .5, 1), width .45s cubic-bezier(.3, 1.3, .5, 1), height .3s;
+}
+
+/* 06. A soft honey glow follows the mouse across a product card. */
+@media (hover: hover) and (pointer: fine) {
+  .product-card .card-spotlight {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .3s;
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 30%), rgb(224 164 58 / .16), transparent 65%);
+  }
+  .product-card:hover .card-spotlight { opacity: 1; }
+}
+
+/* 07. The menu icon's three lines fold into an X and back. */
+.morph-burger { position: relative; display: block; width: 22px; height: 22px; }
+.morph-burger i { position: absolute; left: 3px; right: 3px; height: 2px; border-radius: 2px; background: currentColor; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1), opacity .2s; }
+.morph-burger i:nth-child(1) { top: 5px; } .morph-burger i:nth-child(2) { top: 10px; } .morph-burger i:nth-child(3) { top: 15px; }
+.morph-burger.is-open i:nth-child(1) { transform: translateY(5px) rotate(45deg); }
+.morph-burger.is-open i:nth-child(2) { opacity: 0; transform: scaleX(.2); }
+.morph-burger.is-open i:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
+
+/* 13. A cart line brought back with "Undo" drops back into place. */
+.cart-line-back { animation: cart-line-back .45s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes cart-line-back { from { opacity: 0; transform: translateY(-10px) scale(.96); } }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.hero-shop-button, .google-review-button, .quick-category, .dock-order-actions a, .dock-menu-social a, .catalog-tabs [role="tab"], .cart-step), .tab-pill, .morph-burger i { transition: none; }
+  .cart-line-back { animation: none; }
+}
+
+/* 12. Cart drawer slides in and out with transitions, so it can turn around mid-way. */
+.cart-drawer-backdrop { opacity: 0; transition: opacity .3s ease; }
+.cart-drawer-panel { transform: translateX(var(--drawer-off, 100%)); transition: transform .38s cubic-bezier(.2, .8, .2, 1); }
+[dir="rtl"].cart-drawer, [dir="rtl"] .cart-drawer { --drawer-off: -100%; }
+.cart-drawer.is-open .cart-drawer-backdrop { opacity: 1; }
+.cart-drawer.is-open .cart-drawer-panel { transform: none; }
+
+/* 11. Dragging a product photo: the cart wiggles to say "drop it here" and grows when you are over it. */
+.naqaa-dragging .floating-cart { animation: cart-wiggle .9s ease-in-out infinite; }
+.floating-cart.is-drop-target { animation: none; transform: scale(1.15); box-shadow: 0 0 0 6px rgb(224 164 58 / .35), 0 14px 30px rgb(140 90 20 / .35); }
+@keyframes cart-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg) scale(1.05); } 75% { transform: rotate(6deg) scale(1.05); } }
+
+/* 04. Expanded bundle card: the poster and card morph together (view transition). */
+::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+.catalog-sort select { background: var(--store-paper, #fff); border-color: rgb(214 155 57 / .45); color: var(--store-brown, #3b2a17); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cart-drawer-backdrop, .cart-drawer-panel { transition: none; }
+  .naqaa-dragging .floating-cart { animation: none; }
+}

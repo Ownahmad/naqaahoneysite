@@ -1,0 +1,39 @@
+/* Year-end offer (src/year-end-offer.tsx), drawn as a paper price tag from the shop.
+   60-30-10: the page stays dark honey-brown, the tag is cream paper, gold stays on the brand name and "shop now".
+   Red is used only where time or the gift is the message: the days left and the "free" tag on the jar. */
+.year-offer {
+  position: relative; display: grid; gap: 10px; margin-top: 20px; width: fit-content; max-width: 100%;
+  padding: 14px 18px 12px; padding-inline-start: 38px;
+  border-radius: 5px; background: #fbf1d9; color: #2b1a08;
+  box-shadow: 0 1px 0 rgb(0 0 0 / .2), 0 12px 26px rgb(0 0 0 / .38);
+}
+/* The tag's punched eyelet. */
+.year-offer::before {
+  content: ''; position: absolute; inset-inline-start: 13px; top: 50%; width: 12px; height: 12px; margin-top: -6px;
+  border-radius: 50%; background: #1c1105; box-shadow: 0 0 0 3px #e6cf9f;
+}
+.year-offer-head small { display: block; font-size: .8rem; font-weight: 700; color: #85633a; }
+.year-offer-head strong { display: block; font-size: 1.12rem; font-weight: 800; line-height: 1.45; }
+
+.year-offer-clock { display: flex; align-items: center; gap: 16px; padding-top: 10px; border-top: 1px dashed rgb(43 26 8 / .28); }
+.cd-days { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 10px 5px; border-radius: 4px; background: #b3261e; color: #fff; font-weight: 800; font-size: .9rem; }
+.cd-days b { font-size: 1.65rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.cd-time { display: flex; align-items: flex-start; gap: 3px; }
+.cd-time i { font-style: normal; font-size: 1.35rem; font-weight: 700; line-height: 1.1; color: #b08a55; }
+.cd-unit { display: grid; justify-items: center; }
+.cd-unit b { font-size: 1.45rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cd-unit small { font-size: .66rem; font-weight: 700; color: #85633a; }
+
+/* Gift line in the cart while the offer runs. */
+.cart-gift { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgb(214 155 57 / .6); font-weight: 700; font-size: .9rem; }
+.cart-gift svg { color: #d69b39; flex: none; }
+
+/* The "free" tag hangs off the propolis lid on a red thread. */
+.gift-tag {
+  position: absolute; top: -34px; inset-inline-end: -30px; rotate: 8deg;
+  padding: 2px 9px 3px; padding-inline-start: 18px; border-radius: 3px;
+  background: #fbf1d9; color: #b3261e; font-size: .85rem; font-weight: 800; box-shadow: 0 4px 8px rgb(0 0 0 / .35);
+}
+.gift-tag::before { content: ''; position: absolute; inset-inline-start: 6px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: #2b1a08; }
+.gift-tag::after { content: ''; position: absolute; inset-inline-start: 8px; top: 50%; width: 1.5px; height: 34px; background: #b3261e; transform-origin: 50% 0; rotate: -55deg; }
+

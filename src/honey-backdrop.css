@@ -1,0 +1,88 @@
+/* The per-honey scene behind the top of the home page (src/honey-backdrop.tsx).
+   --st/--sh/--sl/--sw: the turntable's box inside the hero; --px/--py: mouse position, -1..1. */
+.honey-backdrop {
+  position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  --st: 160px; --sh: 380px; --sl: 0px; --sw: 100%; --px: 0; --py: 0;
+  --cx: calc(var(--sl) + var(--sw) / 2); --cy: calc(var(--st) + var(--sh) * .55);
+  /* plant clusters: a little shorter than the turntable, standing on its floor */
+  --ch: calc(var(--sh) * 1); --cw: calc(var(--ch) * 400 / 520);
+}
+.hb-scene { position: absolute; inset: 0; }
+.hb-tint {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse min(80vw, 640px) calc(var(--sh) * .75) at var(--cx) var(--cy), color-mix(in srgb, var(--glow) 78%, transparent), transparent),
+    var(--deep);
+}
+.hb-layer {
+  position: absolute; inset: 0;
+  transform: translate3d(calc(var(--px) * var(--depth) * -16px), calc(var(--py) * var(--depth) * -9px), 0);
+  transition: transform .5s cubic-bezier(.2, .7, .2, 1);
+}
+
+/* far: low hills (or a blurred real photo) along the turntable's floor */
+.hb-hills { position: absolute; left: -5%; width: 110%; top: calc(var(--st) + var(--sh) * .45); height: calc(var(--sh) * .5); opacity: .9; }
+.hb-photo {
+  position: absolute; left: 0; width: 100%; top: calc(var(--st) - var(--sh) * .15); height: calc(var(--sh) * 1.25); object-fit: cover;
+  filter: blur(4px) brightness(.58) saturate(.9); transform: scale(1.06);
+  -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 25%, #000 70%, transparent);
+}
+
+/* the honey's scene. Phones get a portrait version (<id>-m.webp: the picture's two halves stacked, so every plant
+   shows), across the full width from the top of the hero, fading out below the turntable. Only a slight push-in
+   there, so the flowers at the edges stay in view. */
+.hb-bg {
+  position: absolute; left: 0; top: 0; width: 100%; height: auto; max-width: none; transform-origin: 50% 40%;
+  filter: saturate(1.1);
+  -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent);
+  animation: hb-push 22s ease-in-out infinite alternate;
+}
+@media (min-width: 900px) {
+  .hb-bg { top: 0; left: 0; width: 100%; height: 100%; translate: none; object-fit: cover; object-position: center 60%; -webkit-mask-image: none; mask-image: none; filter: brightness(.7) saturate(1.05); }
+}
+@keyframes hb-push { from { scale: 1; } to { scale: var(--push, 1.04); } }
+@media (min-width: 900px) { .hb-bg { --push: 1.1; } }
+.hb-scene.has-image .hb-tint { background: var(--deep); }
+
+/* drifting petals, leaves, seeds */
+.hb-particles { position: absolute; inset: 0; }
+.hb-p { position: absolute; top: -30px; opacity: 0; animation: hb-fall linear infinite; }
+.hb-p svg { display: block; width: 100%; height: 100%; }
+@keyframes hb-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 0; }
+  10% { opacity: .75; }
+  85% { opacity: .55; }
+  100% { transform: translate3d(var(--dx), 115vh, 0) rotate(var(--rot)); opacity: 0; }
+}
+
+/* keep the title, caption and offer readable over any theme */
+.hb-scrim {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgb(12 6 1 / .45), rgb(12 6 1 / 0) calc(var(--st) + var(--sh) * .2), rgb(12 6 1 / 0) calc(var(--st) + var(--sh) * .85), rgb(12 6 1 / .6)),
+    radial-gradient(120% 90% at 50% 45%, transparent 55%, rgb(8 4 1 / .55));
+}
+/* phones: no edge vignette, so the flowers framing the jars stay bright; just a shade behind the title */
+@media (max-width: 899px) {
+  .hb-scrim {
+    background: linear-gradient(180deg, rgb(12 6 1 / .5), rgb(12 6 1 / .2) calc(var(--st) * .9), rgb(12 6 1 / 0) calc(var(--st) + 20px), rgb(12 6 1 / 0) calc(var(--st) + var(--sh) * .9), rgb(12 6 1 / .55));
+  }
+}
+
+/* changing honey: the new scene grows in from the side the jars turn towards, nearer layers travelling further */
+.hb-scene.is-in .hb-tint { animation: hb-fade-in .7s ease both; }
+.hb-scene.is-out .hb-tint { animation: hb-fade-out .7s ease both; }
+.hb-scene.is-in .hb-layer, .hb-scene.is-in .hb-particles { animation: hb-in .85s cubic-bezier(.2, .8, .2, 1) both; }
+.hb-scene.is-out .hb-layer, .hb-scene.is-out .hb-particles { animation: hb-out .65s cubic-bezier(.5, 0, .8, .4) both; }
+@keyframes hb-fade-in { from { opacity: 0; } }
+@keyframes hb-fade-out { to { opacity: 0; } }
+@keyframes hb-in { from { opacity: 0; translate: calc(var(--dir) * var(--depth, 1) * 90px) 0; } }
+@keyframes hb-out { to { opacity: 0; translate: calc(var(--dir) * var(--depth, 1) * -90px) 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hb-bg { animation: none; }
+  .hb-particles { display: none; }
+  .hb-scene.is-in .hb-layer, .hb-scene.is-out .hb-layer { animation-name: hb-fade-in; }
+  .hb-scene.is-out .hb-layer { animation-name: hb-fade-out; }
+  .hb-layer { transition: none; transform: none; }
+}

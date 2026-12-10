@@ -7,9 +7,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 /*
- * A 3D honeybee that stays on screen for the whole visit. As the customer scrolls, it flies between
- * resting spots on alternating sides of the screen (away from the centre, where the products are),
- * dipping mid-flight and turning to face the shopper, then hovers until the next scroll.
+ * A 3D honeybee that lives on the page for the whole visit. It flies on its own: every few seconds it
+ * picks another resting spot near the edges of the screen (away from the centre, where the products are),
+ * dips mid-flight, turns to face the shopper, and hovers there. When something goes into the cart it
+ * flies down to the cart to "deliver" it, then heads back to the edges. On a computer it leans toward
+ * the mouse a little, and it darts away if the mouse comes too close.
  */
 
 type Station = { x: number; y: number; yaw: number; pitch: number; roll: number };
@@ -27,21 +29,24 @@ const MOBILE: Station[] = [
   { x: 0.6, y: -0.42, yaw: 140, pitch: -6, roll: -8 },
   { x: -0.58, y: 0.45, yaw: 40, pitch: 8, roll: 4 },
 ];
-// One flight per this many screen-heights of scrolling.
-const LEG = 0.85;
+// The bee's own rhythm: it rests this many seconds (random in the range) before flying to another spot.
+const REST: [number, number] = [3.5, 6.5];
+// Where the cart sits: the floating cart on a computer, the cart tab of the bottom bar on a phone (bottom-left in Arabic).
+const cartSpot = (mobile: boolean, rtl: boolean): Station => mobile
+  ? { x: rtl ? -0.72 : 0.72, y: -0.74, yaw: rtl ? 200 : -20, pitch: -14, roll: 0 }
+  : { x: rtl ? -0.86 : 0.86, y: -0.78, yaw: rtl ? 200 : -20, pitch: -14, roll: 0 };
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lerpAngle = (a: number, b: number, t: number) => a + ((((b - a + 540) % 360) + 360) % 360 - 180) * t;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-// The bee always settles on a resting spot (never mid-screen over the products): every LEG of scrolling
-// picks the next spot, and the bee flies there on its own time, crossing the screen as the shopper scrolls.
-function stationAt(scroll: number, mobile: boolean): Station {
+// Never the same spot twice in a row, so every flight crosses the screen.
+function nextStation(prev: number, mobile: boolean) {
   const K = mobile ? MOBILE : DESKTOP;
-  let p = scroll / (innerHeight * LEG);
-  if (!Number.isFinite(p) || p < 0) p = 0;
-  return K[Math.round(p) % K.length];
+  let i = Math.floor(Math.random() * (K.length - 1));
+  if (i >= prev) i += 1;
+  return i;
 }
 
 function loadWingTexture(url: string) {
@@ -190,9 +195,22 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
   }).catch(err => console.warn('Scroll bee could not load', err));
 
   const clock = new Clock();
-  let from = stationAt(scrollY, mobile);
+  const rtl = () => document.documentElement.dir !== 'ltr';
+  let spot = 0;
+  let from: Station = (mobile ? MOBILE : DESKTOP)[0];
   let to = from;
   let legT = 1; // 0..1 progress of the current flight between two resting spots
+  let restLeft = REST[0];
+  let delivering = 0; // seconds left at the cart
+  const flyTo = (station: Station) => {
+    from = { x: cur.x, y: cur.y, yaw: cur.yaw, pitch: cur.pitch, roll: cur.roll };
+    to = station;
+    legT = 0;
+  };
+  const onCartAdd = () => { delivering = 1.6; flyTo(cartSpot(mobile, rtl())); };
+  addEventListener('naqaa:cart-add', onCartAdd);
+  // Shy: if the mouse comes within this distance (viewport units) of a resting bee, it flies off.
+  let lastDart = 0;
   const cur = { x: from.x, y: from.y, s: 1, yaw: from.yaw, pitch: from.pitch, roll: from.roll, moving: 0 };
   let raf = 0;
 
@@ -202,12 +220,20 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
 
-    const next = stationAt(scrollY, mobile);
-    if (next !== to) {
-      // Start a new flight from wherever the bee is right now.
-      from = { x: cur.x, y: cur.y, yaw: cur.yaw, pitch: cur.pitch, roll: cur.roll };
-      to = next;
-      legT = 0;
+    if (legT >= 1) {
+      if (delivering > 0) {
+        delivering -= dt;
+        if (delivering <= 0) { spot = nextStation(spot, mobile); flyTo((mobile ? MOBILE : DESKTOP)[spot]); restLeft = REST[0] + Math.random() * (REST[1] - REST[0]); }
+      } else {
+        restLeft -= dt;
+        const near = Math.hypot(mouse.x - cur.x, mouse.y - cur.y) < 0.22;
+        if (restLeft <= 0 || (near && t - lastDart > 1.2)) {
+          if (near) lastDart = t;
+          spot = nextStation(spot, mobile);
+          flyTo((mobile ? MOBILE : DESKTOP)[spot]);
+          restLeft = REST[0] + Math.random() * (REST[1] - REST[0]);
+        }
+      }
     }
     const legSeconds = mobile ? 1.5 : 1.8;
     legT = Math.min(1, legT + dt / legSeconds);
@@ -231,8 +257,8 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
     const halfW = halfH * camera.aspect;
     const hover = Math.sin(t * 2.1) * 0.045 + Math.sin(t * 3.7) * 0.015;
     flight.position.set(cur.x * halfW + Math.sin(t * 1.3) * 0.04 + mouse.sx * 0.12, cur.y * halfH + hover * halfH * 0.5 + mouse.sy * 0.08, Math.sin(t * 0.9) * 0.15);
-    // Small enough to stay out of the way: ~17% of the screen height on desktop, ~17% of the width on phones.
-    const size = mobile ? (halfW * 2 * 0.17) : (halfH * 2 * 0.17);
+    // Small enough to stay out of the way: ~11% of the screen height on desktop, ~11% of the width on phones (35% under the old 17%).
+    const size = mobile ? (halfW * 2 * 0.17 * 0.65) : (halfH * 2 * 0.17 * 0.65);
     flight.scale.setScalar(size * cur.s);
     flight.rotation.set(0, -MathUtils.degToRad(cur.yaw + mouse.sx * 12), 0);
     const pitch = cur.pitch - clamp(vy * 22, -28, 28) + Math.sin(t * 2.1 + 1) * 3 + mouse.sy * 6;
@@ -267,6 +293,7 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
     cancelAnimationFrame(raf);
     removeEventListener('resize', resize);
     removeEventListener('pointermove', onPointer);
+    removeEventListener('naqaa:cart-add', onCartAdd);
     renderer.dispose();
   };
 }

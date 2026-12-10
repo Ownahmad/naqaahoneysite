@@ -1,0 +1,114 @@
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { BRAND_THEME, type HoneyTheme, THEMES, particleArt } from './honey-backdrop-art';
+import './honey-backdrop.css';
+
+/**
+ * The scene behind the whole top of the home page. It follows the honey at the front of the 3D turntable
+ * (HoneyStage sends `naqaa:front`): the hero takes on that honey's colours and its scene (a generated photo inspired
+ * by the honey's poster: citrus grove, sidr trees and honeycomb, arugula flowers, marar thistles) slides in from the
+ * side the jars turn towards, with a slow push-in and mouse depth. Plain DOM on the compositor: no extra WebGL.
+ * Reduced motion: a plain crossfade.
+ */
+export type FrontDetail = { id: string | null; dir: number };
+type Scene = { id: string | null; key: number; dir: number; out: boolean };
+
+const PARTICLES = Array.from({ length: 12 }, (_, i) => {
+  const h = (x: number) => { const s = Math.sin(x * 12.9898 + i * 78.233) * 43758.5453; return s - Math.floor(s); };
+  return { left: h(1) * 100, delay: -h(2) * 14, dur: 10 + h(3) * 8, size: 9 + h(4) * 10, drift: (h(5) - 0.5) * 160, spin: (h(6) - 0.5) * 720 };
+});
+
+function SceneView({ scene }: { scene: Scene }) {
+  const theme: HoneyTheme = (scene.id && THEMES[scene.id]) || BRAND_THEME;
+  const style = { '--dir': scene.dir || 1, '--glow': theme.glow, '--deep': theme.deep } as CSSProperties;
+  const base = scene.id ? `/images/backdrops/${scene.id}` : '';
+  return (
+    <div className={`hb-scene ${scene.out ? 'is-out' : 'is-in'}${theme.image ? ' has-image' : ''}`} style={style}>
+      <div className="hb-tint" />
+      {theme.image
+        ? <div className="hb-layer hb-scene-photo" style={{ '--depth': 0.6 } as CSSProperties}>
+            <picture>
+              <source media="(max-width: 899px)" srcSet={`${base}-m.webp`} />
+              <img className="hb-bg" src={`${base}-1600.webp`} alt="" decoding="async" />
+            </picture>
+          </div>
+        : theme.photo && <div className="hb-layer hb-far" style={{ '--depth': 0.35 } as CSSProperties}><img className="hb-photo" src={theme.photo} alt="" decoding="async" /></div>}
+      <div className="hb-particles" aria-hidden="true">
+        {PARTICLES.map((p, i) => (
+          <span key={i} className="hb-p" style={{ left: `${p.left}%`, width: p.size, height: p.size, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s`, '--dx': `${p.drift}px`, '--rot': `${p.spin}deg` } as CSSProperties}>
+            <svg viewBox="0 0 20 20" dangerouslySetInnerHTML={{ __html: particleArt(theme.particle, theme.pcol[i % theme.pcol.length]) }} />
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function HoneyBackdrop() {
+  const root = useRef<HTMLDivElement>(null);
+  const [scenes, setScenes] = useState<Scene[]>([{ id: null, key: 0, dir: 1, out: false }]);
+  const keyRef = useRef(1);
+
+  // Follow the turntable; wait a beat so a fast swipe through several jars changes the scene once.
+  useEffect(() => {
+    let timer = 0;
+    const onFront = (event: Event) => {
+      const { id, dir } = (event as CustomEvent<FrontDetail>).detail;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setScenes(list => {
+        const current = list[list.length - 1];
+        if (current && current.id === id && !current.out) return list;
+        return [...list.filter(s => !s.out).map(s => ({ ...s, out: true, dir: dir || 1 })), { id, key: keyRef.current++, dir: dir || 1, out: false }];
+      }), 140);
+    };
+    window.addEventListener('naqaa:front', onFront);
+    return () => { window.removeEventListener('naqaa:front', onFront); window.clearTimeout(timer); };
+  }, []);
+
+  // Drop scenes once they have faded out.
+  useEffect(() => {
+    if (!scenes.some(s => s.out)) return;
+    const id = window.setTimeout(() => setScenes(list => list.filter(s => !s.out)), 800);
+    return () => window.clearTimeout(id);
+  }, [scenes]);
+
+  // Place the plants around the turntable, wherever the layout puts it.
+  useEffect(() => {
+    const element = root.current, hero = element?.parentElement;
+    if (!element || !hero) return;
+    const place = () => {
+      const stage = hero.querySelector('.honey-stage');
+      const h = hero.getBoundingClientRect();
+      const s = stage?.getBoundingClientRect() ?? new DOMRect(0, h.height * 0.2, h.width, h.height * 0.4);
+      const top = stage ? s.top - h.top : s.top, left = stage ? s.left - h.left : s.left;
+      element.style.setProperty('--st', `${Math.round(top)}px`);
+      element.style.setProperty('--sh', `${Math.round(s.height)}px`);
+      element.style.setProperty('--sl', `${Math.round(left)}px`);
+      element.style.setProperty('--sw', `${Math.round(s.width)}px`);
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(hero);
+    const stage = hero.querySelector('.honey-stage');
+    if (stage) observer.observe(stage);
+    // Gentle depth on a mouse: nearer layers move further.
+    let frame = 0;
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const r = hero.getBoundingClientRect();
+        element.style.setProperty('--px', ((event.clientX - r.left) / r.width * 2 - 1).toFixed(3));
+        element.style.setProperty('--py', ((event.clientY - r.top) / r.height * 2 - 1).toFixed(3));
+      });
+    };
+    hero.addEventListener('pointermove', onMove);
+    return () => { observer.disconnect(); hero.removeEventListener('pointermove', onMove); cancelAnimationFrame(frame); };
+  }, []);
+
+  return (
+    <div ref={root} className="honey-backdrop" aria-hidden="true">
+      {scenes.map(scene => <SceneView key={scene.key} scene={scene} />)}
+      <div className="hb-scrim" />
+    </div>
+  );
+}

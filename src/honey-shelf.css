@@ -1,0 +1,55 @@
+/* The honey shelf at the top of the home page (src/honey-shelf.tsx).
+   60-30-10: dark honey-brown page, cream text, gold only on the brand name and "shop now"; red only on the gift tag.
+   One orchestrated entrance: the jars pass by with their names large behind them, then land on the shelves. */
+.shelf-grid { display: grid; gap: 16px; padding-top: 8px; padding-bottom: 28px; }
+.shelf-intro .hero-tagline { margin-top: 0; font-size: clamp(1.75rem, 7vw, 3.2rem); line-height: 1.3; }
+.shelf-intro .hero-sub { margin-top: 4px; font-size: .98rem; }
+.shelf-aside { display: grid; justify-items: start; }
+.shelf-aside .year-offer { margin-top: 4px; }
+
+.honey-shelf { position: relative; height: 290px; margin-inline: -4px; }
+
+/* The pass: one jar at a time in the middle, its name huge and faint behind it. */
+.hs-pass { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .3s ease; }
+.hs-word {
+  position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; white-space: nowrap;
+  font-size: clamp(4rem, 25vw, 11rem); font-weight: 800; line-height: 1; color: #f7e4b5; opacity: .14;
+  animation: hs-word .17s ease-out both;
+}
+.hs-pass-jar { position: relative; height: 230px; width: auto; filter: drop-shadow(0 10px 12px rgb(0 0 0 / .45)); animation: hs-pop .17s cubic-bezier(.22, .8, .24, 1) both; }
+@keyframes hs-word { from { opacity: 0; transform: translateX(var(--hs-shift, -24px)); } }
+[dir='rtl'] .hs-word { --hs-shift: 24px; }
+@keyframes hs-pop { from { opacity: 0; transform: translateY(14px) scale(.9); } }
+.is-shelf .hs-pass { opacity: 0; pointer-events: none; }
+
+/* The shelves: two wooden boards like the shop's, five jars on top, four and the free propolis below. */
+.hs-shelves { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr 1fr; }
+.hs-row { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding-bottom: 12px; }
+.hs-row::after { content: ''; position: absolute; z-index: -1; left: -24px; right: -24px; bottom: 0; height: 12px; background: linear-gradient(#8a5a2b 0 4px, #5d3a17 4px); box-shadow: 0 8px 14px rgb(0 0 0 / .45); }
+.hs-item { position: relative; display: block; border-radius: 8px; transition: transform .2s ease; }
+.hs-item:hover { transform: translateY(-4px); }
+.hs-item img { display: block; height: 112px; width: auto; filter: drop-shadow(0 4px 3px rgb(0 0 0 / .45)); }
+.hs-gift img { height: 72px; }
+.hs-gift .gift-tag { top: -30px; inset-inline-end: 4px; }
+.is-pass .hs-item, .is-pass .hs-row::after { opacity: 0; }
+.hs-row::after { transition: opacity .3s ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-shelf .hs-item { animation: hs-land .5s cubic-bezier(.22, .8, .24, 1) calc(var(--d) * 45ms) both; }
+  .shelf-aside { animation: rise-in-soft .7s cubic-bezier(.22, .8, .3, 1) 2.3s both; }
+}
+@keyframes hs-land {
+  0% { opacity: 0; transform: translateY(-60px); }
+  60% { opacity: 1; transform: translateY(4px); }
+  100% { transform: none; }
+}
+
+/* Computer: the title and the offer on the start side, the shelves large beside them. */
+@media (min-width: 900px) {
+  .shelf-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 56px; align-items: center; padding-top: 24px; }
+  .shelf-intro { grid-column: 1; grid-row: 1; align-self: end; }
+  .honey-shelf { grid-column: 2; grid-row: 1 / span 2; height: 480px; }
+  .shelf-aside { grid-column: 1; grid-row: 2; align-self: start; }
+  .hs-pass-jar { height: 380px; }
+  .hs-item img { height: 190px; }
+  .hs-gift img { height: 120px; }
+}

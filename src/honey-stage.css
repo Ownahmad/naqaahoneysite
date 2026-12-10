@@ -1,0 +1,24 @@
+/* The 3D turntable at the top of the home page (src/honey-stage.tsx). Same layout slot as the flat shelf. */
+.honey-stage { position: relative; display: grid; grid-template-rows: 1fr auto; height: 420px; margin-inline: -20px; }
+.hst-word {
+  position: absolute; inset: 0 0 64px; display: grid; place-items: center; overflow: hidden; white-space: nowrap; pointer-events: none;
+  font-size: clamp(4.5rem, 27vw, 12rem); font-weight: 800; line-height: 1; color: #f7e4b5; opacity: .12;
+  animation: hst-word .45s cubic-bezier(.22, .8, .24, 1) both;
+}
+@keyframes hst-word { from { opacity: 0; transform: scale(.94); } }
+.hst-canvas { position: relative; min-height: 0; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); touch-action: pan-y; cursor: grab; }
+.hst-canvas .hc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hst-poster { position: absolute; left: 50%; bottom: 12%; height: 62%; width: auto; translate: -50% 0; filter: drop-shadow(0 10px 12px rgb(0 0 0 / .45)); transition: opacity .3s ease; }
+.hst-canvas.is-3d .hst-poster { opacity: 0; }
+.hst-caption { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; padding-inline: 20px; }
+.hst-name { display: grid; justify-items: center; min-width: 180px; padding: 6px 12px; border-radius: 10px; text-align: center; }
+.hst-name strong { font-size: 1.2rem; font-weight: 800; color: #fff8ea; text-shadow: 0 1px 2px rgb(0 0 0 / .9), 0 2px 12px rgb(0 0 0 / .7); }
+.hst-name small { margin-top: 4px; padding: 2px 14px 3px; border-radius: 999px; background: #f3c25a; color: #2b1a08; font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: 0 3px 10px rgb(0 0 0 / .45); }
+.hst-name small.is-gift { color: #fff; background: #b3261e; padding: 1px 10px; border-radius: 999px; }
+.hst-arrow { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 2px solid #fbf1d9; background: #f3c25a; color: #2b1a08; font-size: 1.6rem; line-height: 1; box-shadow: 0 4px 14px rgb(0 0 0 / .45); }
+.hst-arrow svg { stroke-width: 3; }
+.hst-arrow:hover { background: #f7d27a; }
+.hst-arrow:active { scale: .94; }
+@media (min-width: 900px) {
+  .honey-stage { grid-column: 2; grid-row: 1 / span 2; height: 520px; margin-inline: 0; }
+}

@@ -1,9 +1,25 @@
 /* Phone bottom bar (src/mobile-nav.tsx). Desktop never sees it (md:hidden).
-   A plain bar on the bottom edge in the shop's comb brown; the cart is a honeycomb cell that fills with honey. */
-.mobile-dock-shell { background: #24160b; color: #f3e3c2; border-top: 1px solid rgb(224 164 58 / .28); border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
-.mobile-dock-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; }
+   2. A floating pill in the shop's comb brown, lifted off the bottom edge with a soft blur behind it;
+   the cart is a honeycomb cell that fills with honey. */
+.mobile-dock { padding: 0 10px calc(10px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+.mobile-dock-shell {
+  pointer-events: auto; margin: 0 auto; max-width: 480px; background: rgb(36 22 11 / .9); color: #f3e3c2;
+  border: 1px solid rgb(224 164 58 / .28); border-radius: 26px; box-shadow: 0 10px 30px rgb(20 12 4 / .35);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+  transition: max-width .35s cubic-bezier(.2,.8,.2,1);
+}
+.mobile-dock-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; transition: height .3s cubic-bezier(.2,.8,.2,1); }
 .dock-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #c9ad84; font-size: 11px; font-weight: 600; line-height: 1; }
+.dock-item > span:last-child { max-height: 14px; overflow: hidden; transition: opacity .2s, max-height .3s; }
 .dock-item:active { color: #f3e3c2; }
+/* 5. Icons react to the tap: a quick squeeze, then a springy bounce back. */
+.dock-item > svg, .dock-item > .dock-cell, .dock-item > .morph-burger { transition: transform .45s cubic-bezier(.3,1.8,.5,1); }
+.dock-item:active > svg, .dock-item:active > .dock-cell, .dock-item:active > .morph-burger { transform: scale(.8); transition-duration: .08s; }
+/* 1. Scrolling down: a slimmer, icons-only pill so more of the page shows. */
+.mobile-dock-compact .mobile-dock-shell { max-width: 330px; }
+.mobile-dock-compact .mobile-dock-bar { height: 50px; }
+.mobile-dock-compact .dock-item > span:last-child { opacity: 0; max-height: 0; }
+.mobile-dock-compact .dock-item { gap: 0; }
 .dock-item[aria-expanded="true"] { color: #e0a43a; }
 .dock-whatsapp svg { color: #3fcf74; }
 
@@ -38,14 +54,14 @@
 @keyframes catalog-in-prev { from { opacity: 0; transform: translateX(calc(var(--slide-dir, 1) * -40px)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .mobile-dock-menu, .dock-cell svg { transition: none; }
+  .mobile-dock-menu, .dock-cell svg, .mobile-dock-shell, .mobile-dock-bar, .dock-item > svg, .dock-item > .dock-cell, .dock-item > span:last-child { transition: none; }
   .dock-cell.is-filling svg, .mobile-sheet-panel, .catalog-slide-next, .catalog-slide-prev { animation: none; }
 }
 
 /* On phones the bar replaces the old floating cart and social buttons, and the page ends above it. */
 @media (max-width: 767px) {
   .floating-cart, .social-dock { display: none !important; }
-  .storefront-light footer#contact { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  .storefront-light footer#contact { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* "Order" opens three ways to order, upward out of the button. */
