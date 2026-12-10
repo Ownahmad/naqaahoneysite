@@ -7,7 +7,6 @@ import './store-forms.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ScrollBee } from '@/components/scroll-bee';
-import { IntroSplash } from './intro-splash';
 import { Toaster } from '@/components/ui/toaster';
 import { ToastAction } from '@/components/ui/toast';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -489,7 +488,6 @@ function Home() {
   return (
     <main id="top" dir={dir} className="storefront-light overflow-hidden">
       <ScrollBee />
-      <IntroSplash />
       <Cart open={cartOpen} close={() => setCartOpen(false)} cart={cart} update={(id, delta) => setCart(items => items.map(item => item.id === id ? { ...item, count: Math.min(MAX_QTY, Math.max(1, item.count + delta)) } : item))} remove={removeLine} clear={clearCart} restored={restored} checkout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
       <KiloGift open={giftOpen} close={() => setGiftOpen(false)} addLines={addLines} checkout={() => setCheckoutOpen(true)} openCart={() => setCartOpen(true)} />
       {checkoutOpen && <Checkout cart={cart} onClose={() => setCheckoutOpen(false)} onPlaced={() => setCart([])} whatsappHref={whatsapp} />}
