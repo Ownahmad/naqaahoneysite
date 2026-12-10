@@ -359,17 +359,18 @@ function Offers({ onAdd }: { onAdd: (bundle: Bundle) => void }) {
         </h2>
         <div className="bundle-grid grid grid-cols-2 gap-3 sm:gap-5">
           {offers.map(offer => (
-            <article key={offer.image} style={{ viewTransitionName: `offer-${offer.id}` } as CSSProperties} className={`bundle-offer grid content-start items-center gap-3 overflow-hidden rounded-3xl border p-3 sm:gap-5 sm:p-6 ${open === offer.id ? 'is-expanded col-span-2 sm:grid-cols-[1fr_minmax(0,22rem)]' : 'lg:grid-cols-[1fr_minmax(0,11rem)]'}`}>
-              <div className="order-2 lg:order-none">
+            <article key={offer.image} style={{ viewTransitionName: `offer-${offer.id}` } as CSSProperties} className={`bundle-offer flex flex-col gap-3 overflow-hidden rounded-3xl border p-3 sm:gap-5 sm:p-6 ${open === offer.id ? 'is-expanded col-span-2 sm:grid sm:items-center sm:grid-cols-[1fr_minmax(0,22rem)]' : 'lg:grid lg:items-center lg:grid-cols-[1fr_minmax(0,11rem)]'}`}>
+              {/* text, price and button stretch to the card's full height, so side-by-side cards line up */}
+              <div className="order-2 flex flex-1 flex-col lg:order-none lg:self-stretch">
                 <h3 className="font-display text-xl font-extrabold sm:text-3xl">{t(offer.name)}</h3>
-                <p className="mt-1 text-sm leading-relaxed sm:mt-2 sm:text-base">{t(offer.description)}</p>
+                <p className="mt-1 flex-1 text-sm leading-relaxed sm:mt-2 sm:text-base">{t(offer.description)}</p>
                 <strong className="bundle-price mt-2 block font-display text-2xl sm:mt-4 sm:text-3xl">{money(offer.price)}</strong>
                 <button type="button" onClick={() => onAdd(offer)} className="honey-button focus-ring mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-extrabold sm:mt-4 sm:w-auto sm:px-5 sm:text-base">
                   {t(text('أضف البكج للسلة', 'Add bundle to cart'))} <ShoppingCart size={18} aria-hidden="true" />
                 </button>
               </div>
-              <button type="button" onClick={() => toggle(offer.id)} aria-expanded={open === offer.id} aria-label={t(open === offer.id ? text('صغّر صورة البكج', 'Show the bundle poster smaller') : text('كبّر صورة البكج', 'Show the bundle poster bigger'))} style={{ viewTransitionName: `offer-photo-${offer.id}` } as CSSProperties} className={`bundle-photo focus-ring order-1 mx-auto block w-full lg:order-none cursor-zoom-in overflow-hidden rounded-2xl ${open === offer.id ? 'max-w-sm cursor-zoom-out' : 'max-w-52'} ${offer.artworkClass}`}>
-                <img src={offer.image} alt={t(offer.name)} width="650" height="1165" loading="lazy" decoding="async" className="block h-auto w-full" />
+              <button type="button" onClick={() => toggle(offer.id)} aria-expanded={open === offer.id} aria-label={t(open === offer.id ? text('صغّر صورة البكج', 'Show the bundle poster smaller') : text('كبّر صورة البكج', 'Show the bundle poster bigger'))} style={{ viewTransitionName: `offer-photo-${offer.id}` } as CSSProperties} className={`bundle-photo focus-ring order-1 mx-auto block w-full shrink-0 lg:order-none cursor-zoom-in overflow-hidden rounded-2xl ${open === offer.id ? 'max-w-sm cursor-zoom-out' : 'max-w-52'}`}>
+                <img src={offer.image} alt={t(offer.name)} width="650" height="1165" loading="lazy" decoding="async" className="block h-full w-full object-cover object-top" />
               </button>
             </article>
           ))}

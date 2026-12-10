@@ -152,8 +152,10 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
   } catch {
     return null;
   }
-  // Render above the screen's own resolution (up to 3x) so the photo labels stay sharp when the jars turn.
-  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1) * 1.5, 3));
+  // Desktop renders above the screen's own resolution so the photo labels stay sharp when the jars turn. Phones
+  // already have dense screens: there 2x is sharp and much lighter (3x x 1.5 made the phone redraw ~4x the pixels).
+  const phone = matchMedia('(max-width: 899px), (pointer: coarse)').matches;
+  renderer.setPixelRatio(phone ? Math.min(devicePixelRatio, 2) : Math.min(Math.max(devicePixelRatio, 1) * 1.5, 3));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NoToneMapping;
   renderer.localClippingEnabled = true;
@@ -192,6 +194,8 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
     return { holder, tinted: [] };
   });
 
+  // Draw only when something moved or arrived, so the phone rests between turns.
+  let dirty = true;
   const addJar = async (index: number, clip: Plane[]) => {
     const item = items[index], model = models[item.id];
     if (!model) return;
@@ -205,6 +209,7 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
     floor.position.y = 0.002;
     slots[index].holder.add(floor, jar.group);
     Object.assign(slots[index], { tinted: jar.tinted, glass: jar.glass, lidGroup: jar.lidGroup });
+    dirty = true;
   };
 
   // All jars load at once (the front one is awaited so something shows), so the opening spin can start as soon as possible.
@@ -237,7 +242,7 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
   };
   stage.appendChild(canvas);
   fit();
-  const resize = new ResizeObserver(fit);
+  const resize = new ResizeObserver(() => { fit(); dirty = true; });
   resize.observe(stage);
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -318,6 +323,8 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
       if (slots[index].tinted.length) goTo(target, 900);
       nextIdle = now + IDLE_STEP;
     }
+    if (phase === 'idle' && !dirty && rotation === ring.rotation.y) return;
+    dirty = phase !== 'idle';
     ring.rotation.y = rotation;
     // Jars turned away from the camera dim, as if further from the shop light.
     slots.forEach((slot, index) => {

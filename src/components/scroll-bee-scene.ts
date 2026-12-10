@@ -257,8 +257,8 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
     const halfW = halfH * camera.aspect;
     const hover = Math.sin(t * 2.1) * 0.045 + Math.sin(t * 3.7) * 0.015;
     flight.position.set(cur.x * halfW + Math.sin(t * 1.3) * 0.04 + mouse.sx * 0.12, cur.y * halfH + hover * halfH * 0.5 + mouse.sy * 0.08, Math.sin(t * 0.9) * 0.15);
-    // Small enough to stay out of the way: ~11% of the screen height on desktop, ~11% of the width on phones (35% under the old 17%).
-    const size = mobile ? (halfW * 2 * 0.17 * 0.65) : (halfH * 2 * 0.17 * 0.65);
+    // ~13% of the screen height on desktop, ~13% of the width on phones (0.78 of the old 17%: cut 35%, then 20% bigger).
+    const size = mobile ? (halfW * 2 * 0.17 * 0.78) : (halfH * 2 * 0.17 * 0.78);
     flight.scale.setScalar(size * cur.s);
     flight.rotation.set(0, -MathUtils.degToRad(cur.yaw + mouse.sx * 12), 0);
     const pitch = cur.pitch - clamp(vy * 22, -28, 28) + Math.sin(t * 2.1 + 1) * 3 + mouse.sy * 6;

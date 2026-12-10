@@ -92,3 +92,11 @@
   .hb-scene.is-out .hb-layer { animation-name: hb-fade-out; }
   .hb-layer { transition: none; transform: none; }
 }
+
+/* Phones: keep the scene light so the turntable and scrolling stay smooth. The picture already carries its colour
+   (no live filter), holds still (no slow push-in), and the drifting petals are left out. */
+@media (max-width: 899px) {
+  .hb-bg { filter: none; animation: none; }
+  .hb-bg.hb-pv { filter: blur(10px); }
+  .hb-particles { display: none; }
+}

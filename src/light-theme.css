@@ -187,4 +187,5 @@
 }
 .bundle-gift { background: var(--store-gold); color: var(--store-brown); }
 .bundle-price { color: #ffd98f; }
-.bundle-photo-cropped { aspect-ratio: 768 / 1282; }
+/* Every bundle poster sits in the same frame (the bottom strip of the posters is cut), so cards side by side line up. */
+.bundle-photo { aspect-ratio: 768 / 1282; }
