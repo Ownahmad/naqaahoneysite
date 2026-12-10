@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { BRAND_THEME, type HoneyTheme, THEMES, particleArt } from './honey-backdrop-art';
+import { BACKDROP_PREVIEW } from './honey-backdrop-preview';
 import './honey-backdrop.css';
 
 /**
@@ -17,7 +18,26 @@ const PARTICLES = Array.from({ length: 12 }, (_, i) => {
   return { left: h(1) * 100, delay: -h(2) * 14, dur: 10 + h(3) * 8, size: 9 + h(4) * 10, drift: (h(5) - 0.5) * 160, spin: (h(6) - 0.5) * 720 };
 });
 
+const ORDER = Object.keys(THEMES); // same order as the turntable
+const PHONE = '(max-width: 899px)';
+const backdropUrl = (id: string) => `/images/backdrops/${id}${window.matchMedia(PHONE).matches ? '-m' : '-1600'}.webp`;
+const warmed = new Set<string>();
+/** Fetch the next honeys' pictures ahead of time, so the scene is already there when the turntable reaches them. */
+function warm(id: string | null, ahead = 2) {
+  const at = id ? ORDER.indexOf(id) : -1;
+  if (at < 0) return;
+  for (let step = 1; step <= ahead; step++) {
+    const next = ORDER[(at + step) % ORDER.length];
+    if (!THEMES[next]?.image || warmed.has(next)) continue;
+    warmed.add(next);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = backdropUrl(next);
+  }
+}
+
 function SceneView({ scene }: { scene: Scene }) {
+  const [loaded, setLoaded] = useState(false);
   const theme: HoneyTheme = (scene.id && THEMES[scene.id]) || BRAND_THEME;
   const style = { '--dir': scene.dir || 1, '--glow': theme.glow, '--deep': theme.deep } as CSSProperties;
   const base = scene.id ? `/images/backdrops/${scene.id}` : '';
@@ -25,10 +45,15 @@ function SceneView({ scene }: { scene: Scene }) {
     <div className={`hb-scene ${scene.out ? 'is-out' : 'is-in'}${theme.image ? ' has-image' : ''}`} style={style}>
       <div className="hb-tint" />
       {theme.image
-        ? <div className="hb-layer hb-scene-photo" style={{ '--depth': 0.6 } as CSSProperties}>
+        ? <div className={`hb-layer hb-scene-photo${loaded ? ' is-loaded' : ''}`} style={{ '--depth': 0.6 } as CSSProperties}>
+            {/* a tiny blurred copy shows at once; the real picture fades in over it when it has arrived */}
+            <picture aria-hidden="true">
+              <source media={PHONE} srcSet={BACKDROP_PREVIEW[scene.id!]?.m} />
+              <img className="hb-bg hb-pv" src={BACKDROP_PREVIEW[scene.id!]?.d} alt="" />
+            </picture>
             <picture>
-              <source media="(max-width: 899px)" srcSet={`${base}-m.webp`} />
-              <img className="hb-bg" src={`${base}-1600.webp`} alt="" decoding="async" />
+              <source media={PHONE} srcSet={`${base}-m.webp`} />
+              <img className="hb-bg hb-real" src={`${base}-1600.webp`} alt="" decoding="async" fetchPriority="high" ref={img => { if (img?.complete && img.naturalWidth) setLoaded(true); }} onLoad={() => setLoaded(true)} />
             </picture>
           </div>
         : theme.photo && <div className="hb-layer hb-far" style={{ '--depth': 0.35 } as CSSProperties}><img className="hb-photo" src={theme.photo} alt="" decoding="async" /></div>}
@@ -45,7 +70,8 @@ function SceneView({ scene }: { scene: Scene }) {
 
 export function HoneyBackdrop() {
   const root = useRef<HTMLDivElement>(null);
-  const [scenes, setScenes] = useState<Scene[]>([{ id: null, key: 0, dir: 1, out: false }]);
+  // Start on the honey the turntable starts on, so its picture (preloaded in index.html) shows before three.js is ready.
+  const [scenes, setScenes] = useState<Scene[]>([{ id: ORDER[0], key: 0, dir: 1, out: false }]);
   const keyRef = useRef(1);
 
   // Follow the turntable; wait a beat so a fast swipe through several jars changes the scene once.
@@ -53,6 +79,7 @@ export function HoneyBackdrop() {
     let timer = 0;
     const onFront = (event: Event) => {
       const { id, dir } = (event as CustomEvent<FrontDetail>).detail;
+      warm(id);
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setScenes(list => {
         const current = list[list.length - 1];

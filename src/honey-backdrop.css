@@ -40,6 +40,12 @@
 @media (min-width: 900px) {
   .hb-bg { top: 0; left: 0; width: 100%; height: 100%; translate: none; object-fit: cover; object-position: center 60%; -webkit-mask-image: none; mask-image: none; filter: brightness(.7) saturate(1.05); }
 }
+/* a tiny blurred copy (same place, crop and push-in) shows at once; the real picture fades in over it */
+.hb-bg.hb-pv { filter: blur(12px) saturate(1.1); }
+@media (min-width: 900px) { .hb-bg.hb-pv { filter: blur(16px) brightness(.7); } }
+.hb-scene-photo .hb-real { opacity: 0; transition: opacity .35s ease; }
+.hb-scene-photo.is-loaded .hb-real { opacity: 1; }
+.hb-scene-photo.is-loaded .hb-pv { opacity: 0; transition: opacity .3s .35s; }
 @keyframes hb-push { from { scale: 1; } to { scale: var(--push, 1.04); } }
 @media (min-width: 900px) { .hb-bg { --push: 1.1; } }
 .hb-scene.has-image .hb-tint { background: var(--deep); }

@@ -11,3 +11,15 @@
 
 /catalog-thumbnails/*
   X-Robots-Tag: noindex
+
+# Speed: built files carry a hash in their name, so browsers keep them for good.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Pictures and 3D jar textures: kept a day, then shown from the cache while a fresh copy is checked.
+/images/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/models/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/catalog-thumbnails/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
