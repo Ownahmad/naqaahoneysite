@@ -189,3 +189,13 @@
 .bundle-price { color: #ffd98f; }
 /* Every bundle poster sits in the same frame (the bottom strip of the posters is cut), so cards side by side line up. */
 .bundle-photo { aspect-ratio: 768 / 1282; }
+/* A bundle answers the pointer like the honey cards, with a soft "poof": it lifts, swells a little past its size and
+   settles, and its poster tilts. (scale/translate, not transform: the scroll-in animation owns transform.) */
+.bundle-offer { transition: scale .5s cubic-bezier(.34, 1.8, .5, 1), translate .35s ease, box-shadow .35s ease, border-color .35s ease; }
+.bundle-photo img { transition: scale .5s cubic-bezier(.34, 1.8, .5, 1), rotate .5s cubic-bezier(.34, 1.8, .5, 1); }
+@media (hover: hover) {
+  .bundle-offer:hover { translate: 0 -6px; scale: 1.025; border-color: var(--store-gold); box-shadow: 0 22px 44px rgb(43 26 8 / .38); }
+  .bundle-offer:hover .bundle-photo img { scale: 1.07; rotate: -1.5deg; }
+}
+@media (hover: none) { .bundle-offer:active { scale: .97; } .bundle-offer:active .bundle-photo img { scale: 1.05; } }
+@media (prefers-reduced-motion: reduce) { .bundle-offer, .bundle-photo img { transition: none; scale: none !important; translate: none !important; rotate: none !important; } }

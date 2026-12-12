@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700;800&display=swap');
+@import '../public/fonts/fonts.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
@@ -88,7 +88,7 @@ html[dir='ltr'] body { letter-spacing: -0.005em; }
 .image-lift { transition: transform 0.4s cubic-bezier(.2,.8,.2,1), filter 0.4s ease; }
 .group:hover .image-lift { transform: scale(1.02); filter: brightness(1.05); }
 .focus-ring:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
-.font-quran { font-family: 'Amiri', serif; }
+.font-quran { font-family: 'Amiri Verse', 'Amiri', serif; }
 
 .shop-hero { padding-top: 32px; padding-bottom: 32px; }
 .hero-layout { display: grid; gap: 28px; align-items: start; }

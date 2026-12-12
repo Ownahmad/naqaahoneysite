@@ -12,6 +12,7 @@ export type JarModel = {
   radius: number;               // widest radius in photo pixels
   profile: [number, number][];  // [radius, height from the bottom] in photo pixels, bottom to top
   wrap: string;                 // texture wrapped all the way round (front of the jar at the left/right edges)
+  lite?: { wrap: string; top?: string }; // light copies of both pictures, shown until the sharp ones arrive
   top?: string;                 // photo of the jar seen from above
   lid?: string;                 // lid colour when there is no top photo
 };
@@ -36,11 +37,19 @@ export async function mountJar(stage: HTMLElement, model: JarModel) {
   const scene = new Scene();
 
   const loader = new TextureLoader();
-  const [wrap, top] = await Promise.all([loadTexture(loader, model.wrap), model.top ? loadTexture(loader, model.top) : Promise.resolve(null)]);
-  wrap.colorSpace = SRGBColorSpace;
-  wrap.wrapS = RepeatWrapping;
-  wrap.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  wrap.minFilter = LinearMipmapLinearFilter;
+  const anisotropy = renderer.capabilities.getMaxAnisotropy();
+  // Both pictures with their colour settings already on them (set before the first upload, or the colours turn pale).
+  const loadPair = (from: { wrap: string; top?: string }) => Promise.all([loadTexture(loader, from.wrap), from.top ? loadTexture(loader, from.top) : Promise.resolve(null)]).then(([wrap, top]) => {
+    wrap.colorSpace = SRGBColorSpace;
+    wrap.wrapS = RepeatWrapping;
+    wrap.anisotropy = anisotropy;
+    wrap.minFilter = LinearMipmapLinearFilter;
+    if (top) top.colorSpace = SRGBColorSpace;
+    return [wrap, top] as const;
+  });
+  // The jar opens with the light copies (~40 KB) and the sharp pictures replace them when they arrive.
+  const light = model.lite ? await loadPair(model.lite).catch(() => null) : null;
+  const [wrap, top] = light ?? await loadPair(model);
 
   // Photo pixels -> scene units: the jar is 2 units tall, centred on the origin.
   const scale = 2 / model.height;
@@ -57,7 +66,6 @@ export async function mountJar(stage: HTMLElement, model: JarModel) {
   // Seen from above, the jar shows the top-view photo: it is projected straight down onto every part of the jar
   // that faces up (the lid, the paper cover, the shoulders), fading out where the surface turns to the side.
   if (top) {
-    top.colorSpace = SRGBColorSpace;
     const overlay = lathe.clone();
     const position = overlay.getAttribute('position'), normal = overlay.getAttribute('normal');
     const uv = new Float32Array(position.count * 2), colour = new Float32Array(position.count * 4);
@@ -176,4 +184,17 @@ export async function mountJar(stage: HTMLElement, model: JarModel) {
     renderer.render(scene, camera);
   });
   stage.classList.add('is-3d');
+
+  if (light) {
+    loadPair(model).then(([sharpWrap, sharpTop]) => {
+      jar.traverse(object => {
+        const material = (object as Mesh).material as MeshBasicMaterial | undefined;
+        if (!material?.map) return;
+        if (material.map === wrap) material.map = sharpWrap;
+        else if (material.map === top && sharpTop) material.map = sharpTop;
+      });
+      wrap.dispose();
+      if (sharpTop) top?.dispose();
+    }).catch(() => { /* the light pictures stay */ });
+  }
 }

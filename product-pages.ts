@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { OutputBundle } from 'rollup';
 import type { Plugin } from 'vite';
@@ -16,7 +16,7 @@ const largeImage = (src: string) => src.replace(/\.(jpe?g|png)$/i, '-large.webp'
 
 type ModelEntry = { height: number; radius: number; profile: [number, number][]; top: boolean };
 
-function renderProduct(product: Product, script: string, model: ModelEntry | undefined) {
+function renderProduct(product: Product, script: string, model: ModelEntry | undefined, viewerFiles: string[] = []) {
   const url = site + productPath(product.id);
   const details = productDetails[product.id];
   const shot = studioShots[product.id];
@@ -57,6 +57,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
   const modelJson = model ? JSON.stringify({
     height: model.height, radius: model.radius, profile: model.profile,
     wrap: `/models/${product.id}-wrap.webp`, ...(model.top ? { top: `/models/${product.id}-top.webp` } : {}),
+    lite: { wrap: `/models/lite/${product.id}-wrap.webp`, ...(model.top ? { top: `/models/lite/${product.id}-top.webp` } : {}) },
   }).replace(/</g, '\\u003c') : '';
 
   const viewer = model
@@ -105,7 +106,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
   <meta property="og:locale" content="ar_JO">
   <script type="application/ld+json">${JSON.stringify(structuredData).replace(/</g, '\\u003c')}</script>
   <link rel="stylesheet" href="/product-page.css">
-  <script type="module" src="${script}"></script>
+  <script type="module" src="${script}"></script>${model ? viewerFiles.map(file => `\n  <link rel="modulepreload" href="${file}">`).join('') + `\n  <link rel="preload" as="image" href="/models/lite/${product.id}-wrap.webp" crossorigin>` : ''}
 </head>
 <body>
   <header>
@@ -324,7 +325,7 @@ function homeFallback() {
   const groups: [string, string][] = [['honey', 'أنواع العسل'], ['bee', 'منتجات النحل'], ['dermoder', 'العناية بالبشرة']];
   const section = ([category, heading]: [string, string]) => `<h2>${heading}</h2><ul>${products.filter(product => product.category === category).map(product => `<li><a href="${productPath(product.id)}">${escapeHtml(product.name.ar)}</a> <span>${product.price} د.أ</span></li>`).join('')}</ul>`;
   // Visitors see the opening screen from index.html (#splash) on top of this; the text is for search engines
-  // and only shows if the app hasn't started after 9 seconds.
+  // and only shows if the app hasn't started after 15 seconds.
   return `<div class="prerender" style="max-width:60rem;margin:auto;padding:2rem 1.25rem;color:#f1dfb5;background:#0b0705;font-family:system-ui,sans-serif;line-height:1.7">
       <h1>عسل النقاء: محل عسل طبيعي أصلي في الزرقاء، الأردن</h1>
       <p>عسل طبيعي مفحوص مخبريًا ومختوم من نقابة النحالين الأردنيين: عسل سدر، جرجير، حبة البركة، حمضيات، مرار، شوكيات، وعسل أبيض، مع العكبر وغذاء ملكات النحل وحبوب اللقاح. اطلب من الموقع ونوصلك لكل محافظات الأردن، أو زورنا في ${shop.street}، ${shop.city}. تلفون: 0782307118.</p>
@@ -438,11 +439,13 @@ export function productPages(): Plugin[] {
       const entry = Object.values(bundle).find(chunk => chunk.type === 'chunk' && chunk.isEntry && chunk.name === 'product-page');
       if (!entry) throw new Error('The product-page script was not built.');
       const script = '/' + entry.fileName;
+      // The 3D jar's own scripts, fetched with the page instead of after it.
+      const viewerFiles = Object.values(bundle).filter(file => file.type === 'chunk' && (file.name === 'jar3d' || file.name === 'three.module')).map(file => '/' + file.fileName);
       const models: Record<string, ModelEntry> = JSON.parse(await readFile(resolve(import.meta.dirname, 'public/models/models.json'), 'utf8'));
       await Promise.all(products.map(async product => {
         const directory = resolve(dir, 'products', product.id);
         await mkdir(directory, { recursive: true });
-        await writeFile(resolve(directory, 'index.html'), renderProduct(product, script, models[product.id]), 'utf8');
+        await writeFile(resolve(directory, 'index.html'), renderProduct(product, script, models[product.id], viewerFiles), 'utf8');
       }));
       await mkdir(resolve(dir, 'articles'), { recursive: true });
       await writeFile(resolve(dir, 'articles', 'index.html'), renderArticleIndex(), 'utf8');
@@ -459,12 +462,23 @@ export function productPages(): Plugin[] {
       }
       // Home page: the shop's details for Google, and readable content before the app starts.
       const homeFile = resolve(dir, 'index.html');
-      const home = await readFile(homeFile, 'utf8');
+      let home = await readFile(homeFile, 'utf8');
+      // The opening screen carries its own styles: the stylesheet moves below it, so the brown screen shows with the
+      // very first bytes instead of waiting for the store's CSS.
+      const sheet = home.match(/\s*<link rel="stylesheet"[^>]*>/)?.[0];
+      if (!sheet) throw new Error('index.html has no stylesheet link to move.');
+      home = home.replace(sheet, '').replace('<div id="root"></div>', `${sheet.trim()}\n    <div id="root"></div>`);
       if (!home.includes('<div id="root"></div>')) throw new Error('index.html has no empty #root to fill.');
+      // What the 3D turntable needs, in order; public/splash.js starts fetching it on the home page only.
+      const chunk = (name: string) => Object.values(bundle).filter(file => file.type === 'chunk' && file.name === name).map(file => '/' + file.fileName);
+      const lite = (await readdir(resolve(dir, 'models/lite'))).filter(file => products.some(product => product.category === 'honey' && file.replace(/-(wrap|top)\.webp$/, '') === product.id)).sort((a, b) => Number(b.startsWith('sidr')) - Number(a.startsWith('sidr')));
+      const warm = [...chunk('honey-carousel3d'), ...chunk('three.module'), '/models/models.json', ...lite.map(file => `/models/lite/${file}`)];
+      if (warm.length < 10) throw new Error('The turntable files were not found for the opening screen.');
       // Unknown addresses get the app (which shows its own 'page not found') with a real 404 status.
       await writeFile(resolve(dir, '404.html'), home, 'utf8');
       await writeFile(homeFile, home
         .replace('</head>', `  <script type="application/ld+json">${JSON.stringify(storeData()).replace(/</g, '\\u003c')}</script>\n  </head>`)
+        .replace('<div id="splash"', `<div id="splash" data-warm="${warm.join(' ')}"`)
         .replace('<div id="root"></div>', `<div id="root">${homeFallback()}</div>`), 'utf8');
       const articleEntries = [`  <url><loc>${site}/faq/</loc></url>`, `  <url><loc>${site}/zarqa/</loc></url>`, `  <url><loc>${site}/delivery/</loc></url>`, `  <url><loc>${site}/articles/</loc></url>`, ...articles.map(article => `  <url><loc>${site + articlePath(article.slug)}</loc><lastmod>${article.published}</lastmod></url>`)].join('\n');
       const entries = products.map(product => `  <url>
