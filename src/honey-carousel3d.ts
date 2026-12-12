@@ -242,6 +242,12 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
   };
   stage.appendChild(canvas);
   fit();
+  // The opening screen (public/splash.js) waits for this first jar; the opening spin waits for the screen to go.
+  const splashGone = document.getElementById('splash')
+    ? new Promise<void>(resolve => { window.addEventListener('naqaa:splash-done', () => resolve(), { once: true }); window.setTimeout(resolve, 9000); })
+    : Promise.resolve();
+  const opening = splashGone.then(() => ready);
+  window.dispatchEvent(new Event('naqaa:jar-ready'));
   const resize = new ResizeObserver(() => { fit(); dirty = true; });
   resize.observe(stage);
 
@@ -297,7 +303,7 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
       slots[0].lidGroup?.position.set(0, 0, 0);
       slots[0].lidGroup?.scale.setScalar(1);
       phase = 'spin';
-      void ready.then(loaded => { if (loaded) goTo(-Math.PI * 2, SPIN); else { phase = 'idle'; nextIdle = performance.now() + IDLE_STEP; } });
+      void opening.then(loaded => { if (loaded) goTo(-Math.PI * 2, SPIN); else { phase = 'idle'; nextIdle = performance.now() + IDLE_STEP; } });
     }
     if (phase === 'fill') {
       const fill = easeInOut(clamp01(t / FILL));
@@ -308,7 +314,7 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
       slots[0].lidGroup?.scale.setScalar(t > FILL - 120 ? 1 : 0.001);
       if (t > FILL + LID + 40) {
         phase = 'spin';
-        void ready.then(loaded => { if (loaded) goTo(-Math.PI * 2, SPIN); else { phase = 'idle'; nextIdle = performance.now() + IDLE_STEP; } });
+        void opening.then(loaded => { if (loaded) goTo(-Math.PI * 2, SPIN); else { phase = 'idle'; nextIdle = performance.now() + IDLE_STEP; } });
       }
     }
     if (moveLength && (phase === 'spin' || phase === 'idle')) {

@@ -56,16 +56,15 @@ async function createOrder({ request, env, ctx, url }: Ctx) {
 
   let city: string | null = null, address: string | null = null, location: string | null = null, pickupDay: string | null = null, pickupTime: string | null = null;
   if (mode === 'delivery') {
+    // Only the name and phone are required; the shop calls about anything left out.
     city = CITIES.includes(b.city) ? b.city : null;
-    if (!city) return fail(400, 'اختار مدينتك.');
-    address = clean(b.address, 300);
-    if (address.length < 5) return fail(400, 'اكتب وصف العنوان.');
+    address = clean(b.address, 300) || null;
     const loc = clean(b.location, 120);
     if (/^https:\/\/maps\.google\.com\/\?q=-?\d{1,3}\.\d+,-?\d{1,3}\.\d+$/.test(loc)) location = loc;
   } else {
     const today = jordanToday();
-    pickupDay = /^\d{4}-\d{2}-\d{2}$/.test(b.pickupDay || '') ? b.pickupDay : null;
-    if (!pickupDay || pickupDay < today || pickupDay > addDays(today, 30)) return fail(400, 'اختار يوم الاستلام، من اليوم لشهر لقدّام.');
+    pickupDay = b.pickupDay ? String(b.pickupDay) : null;
+    if (pickupDay && (!/^\d{4}-\d{2}-\d{2}$/.test(pickupDay) || pickupDay < today || pickupDay > addDays(today, 30))) return fail(400, 'اختار يوم الاستلام، من اليوم لشهر لقدّام.');
     if (b.pickupTime) {
       pickupTime = PICKUP_SLOTS.includes(b.pickupTime) ? b.pickupTime : null;
       if (!pickupTime) return fail(400, 'وقت الاستلام مش مضبوط.');
@@ -110,7 +109,7 @@ async function createOrder({ request, env, ctx, url }: Ctx) {
     if (fixName || fixPhone) {
       await env.DB.prepare('UPDATE customers SET name = COALESCE(?, name), phone = COALESCE(?, phone), updated_at = ? WHERE id = ?').bind(fixName, fixPhone, now, me.id).run();
     }
-    if (mode === 'delivery' && b.saveAddress) await saveAddress(env, me.id, { label: clean(b.addressLabel, 30), city: city!, address: address! });
+    if (mode === 'delivery' && b.saveAddress && city && address) await saveAddress(env, me.id, { label: clean(b.addressLabel, 30), city, address });
   }
 
   const code = randomCode();
@@ -122,7 +121,7 @@ async function createOrder({ request, env, ctx, url }: Ctx) {
   const count = items.reduce((n, i) => n + i.qty, 0);
   ctx.waitUntil(pushAll(env, {
     title: `طلب جديد #${number}`,
-    body: `${name}، ${mode === 'delivery' ? 'توصيل: ' + city : 'استلام ' + pickupDay + (pickupTime ? '، ' + pickupTime : '')}، ${count} قطعة، ${total} د.أ`,
+    body: `${name}، ${[mode === 'delivery' ? 'توصيل' : 'استلام', ...(mode === 'delivery' ? [city] : [pickupDay, pickupTime])].filter(Boolean).join('، ')}، ${count} قطعة، ${total} د.أ`,
     tag: 'order-' + number,
     url: '/admin',
   }, url.origin).catch(() => undefined));

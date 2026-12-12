@@ -88,7 +88,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
     if (!res.ok) return fail(res.error);
     setSent(true); buzz(25);
     await new Promise(resolve => window.setTimeout(resolve, 650));
-    const where = mode === 'delivery' ? `توصيل: ${body.city}، ${body.address}` : `استلام من المحل: ${body.pickupDay}${body.pickupTime ? '، ' + body.pickupTime : ''}`;
+    const where = mode === 'delivery' ? ['توصيل', [body.city, body.address].filter(Boolean).join('، ')].filter(Boolean).join(': ') : ['استلام من المحل', [body.pickupDay, body.pickupTime].filter(Boolean).join('، ')].filter(Boolean).join(': ');
     const summary = [
       `السلام عليكم، هذا طلبي من موقع عسل النقاء رقم #${res.number}`,
       '',
@@ -165,13 +165,13 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
             </fieldset>
           )}
           {addressId === 'new' && <>
-            <label className="nq-field"><span>{t(text('المدينة', 'City'))}</span>
-              <select name="city" required defaultValue="">
-                <option value="" disabled>{t(text('اختار المدينة', 'Choose a city'))}</option>
+            <label className="nq-field"><span>{t(text('المدينة (اختياري)', 'City (optional)'))}</span>
+              <select name="city" defaultValue="">
+                <option value="">{t(text('اختار المدينة', 'Choose a city'))}</option>
                 {(config?.cities ?? []).map(city => <option key={city} value={city}>{city}</option>)}
               </select>
             </label>
-            <label className="nq-field"><span>{t(text('العنوان بالتفصيل', 'Full address'))}</span><textarea name="address" rows={2} required minLength={5} maxLength={300} placeholder={t(text('المنطقة، الشارع، رقم البناية، علامة مميزة', 'Area, street, building number, a landmark'))} /></label>
+            <label className="nq-field"><span>{t(text('العنوان بالتفصيل (اختياري)', 'Full address (optional)'))}</span><textarea name="address" rows={2} maxLength={300} placeholder={t(text('المنطقة، الشارع، رقم البناية، علامة مميزة', 'Area, street, building number, a landmark'))} /></label>
             {customer && <div className="nq-grid-2 nq-save-address">
               <div className="nq-check"><BouncySwitch on={saveAddress} onToggle={() => setSaveAddress(v => !v)} label={t(text('احفظ العنوان بحسابي', 'Save this address'))} /><span>{t(text('احفظ العنوان بحسابي', 'Save this address'))}</span></div>
               <input name="addressLabel" maxLength={30} placeholder={t(text('اسم العنوان (البيت، الشغل)', 'Label (home, work)'))} aria-label={t(text('اسم العنوان', 'Address label'))} />
@@ -183,7 +183,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
           </button>
         </> : (
           <div className="nq-grid-2">
-            <label className="nq-field"><span>{t(text('يوم الاستلام', 'Pickup day'))}</span><input name="pickupDay" type="date" min={today} max={addDays(today, 30)} defaultValue={today} required /></label>
+            <label className="nq-field"><span>{t(text('يوم الاستلام (اختياري)', 'Pickup day (optional)'))}</span><input name="pickupDay" type="date" min={today} max={addDays(today, 30)} defaultValue={today} /></label>
             <label className="nq-field"><span>{t(text('الوقت (اختياري)', 'Time (optional)'))}</span>
               <select name="pickupTime" defaultValue=""><option value="">{t(text('أي وقت', 'Any time'))}</option>{(config?.pickupSlots ?? []).map(slot => <option key={slot} value={slot}>{slot}</option>)}</select>
             </label>

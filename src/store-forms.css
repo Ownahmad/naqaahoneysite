@@ -96,8 +96,8 @@
 .nq-step-dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; border: 2px solid var(--nq-line); background: #fff; font-size: .85rem; flex: none; }
 .nq-steps li.is-done { color: var(--nq-ink); }
 .nq-steps li.is-done .nq-step-dot { background: var(--nq-green); border-color: var(--nq-green); color: #fff; }
-.nq-steps li.is-done:not(:last-child)::after { background: var(--nq-green); }
+.nq-steps li.is-done:not(.is-current):not(:last-child)::after { background: var(--nq-green); }
 .nq-steps li.is-current { color: var(--nq-ink); font-size: 1.05rem; }
-.nq-steps li.is-current .nq-step-dot { border-color: var(--nq-gold); background: #fff3dc; color: var(--nq-price); }
+.nq-steps li.is-current .nq-step-dot { box-shadow: 0 0 0 4px #fff3dc, 0 0 0 5px var(--nq-gold); }
 .nq-copy-wide { width: 100%; }
 .nq-primary .btn-spinner { margin-inline-end: 2px; }

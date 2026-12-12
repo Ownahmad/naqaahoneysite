@@ -323,17 +323,9 @@ function renderFaq() {
 function homeFallback() {
   const groups: [string, string][] = [['honey', 'أنواع العسل'], ['bee', 'منتجات النحل'], ['dermoder', 'العناية بالبشرة']];
   const section = ([category, heading]: [string, string]) => `<h2>${heading}</h2><ul>${products.filter(product => product.category === category).map(product => `<li><a href="${productPath(product.id)}">${escapeHtml(product.name.ar)}</a> <span>${product.price} د.أ</span></li>`).join('')}</ul>`;
-  // Visitors see a logo loading screen while the store app loads; the text below is
-  // for search engines and only appears if the app hasn't started after 8 seconds.
-  return `<style>
-      .prerender-loading{position:fixed;inset:0;z-index:9;display:grid;place-items:center;align-content:center;gap:1rem;background:#0b0705;color:#f1dfb5;font-family:system-ui,sans-serif;animation:prerender-hide .3s 8s forwards}
-      .prerender-loading img{width:7rem;height:7rem;border-radius:50%;animation:prerender-pulse 1.4s ease-in-out infinite alternate}
-      @keyframes prerender-pulse{to{transform:scale(1.06);opacity:.8}}
-      @keyframes prerender-hide{to{opacity:0;visibility:hidden}}
-      @media (prefers-reduced-motion:reduce){.prerender-loading img{animation:none}}
-    </style>
-    <div class="prerender-loading" aria-hidden="true"><img src="/images/brand-logo.webp" alt=""><span>عسل النقاء</span></div>
-    <div class="prerender" style="max-width:60rem;margin:auto;padding:2rem 1.25rem;color:#f1dfb5;background:#0b0705;font-family:system-ui,sans-serif;line-height:1.7">
+  // Visitors see the opening screen from index.html (#splash) on top of this; the text is for search engines
+  // and only shows if the app hasn't started after 9 seconds.
+  return `<div class="prerender" style="max-width:60rem;margin:auto;padding:2rem 1.25rem;color:#f1dfb5;background:#0b0705;font-family:system-ui,sans-serif;line-height:1.7">
       <h1>عسل النقاء: محل عسل طبيعي أصلي في الزرقاء، الأردن</h1>
       <p>عسل طبيعي مفحوص مخبريًا ومختوم من نقابة النحالين الأردنيين: عسل سدر، جرجير، حبة البركة، حمضيات، مرار، شوكيات، وعسل أبيض، مع العكبر وغذاء ملكات النحل وحبوب اللقاح. اطلب من الموقع ونوصلك لكل محافظات الأردن، أو زورنا في ${shop.street}، ${shop.city}. تلفون: 0782307118.</p>
       ${groups.map(section).join('\n      ')}

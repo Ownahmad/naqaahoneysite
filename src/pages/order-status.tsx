@@ -7,7 +7,7 @@ import { text, useI18n } from '@/i18n';
 type Tracked = { number: number; status: OrderStatus; mode: 'delivery' | 'pickup'; createdAt: number; updatedAt: number; pickupDay: string | null; pickupTime: string | null; city: string | null; total: number; items: OrderItem[] };
 const STEPS: OrderStatus[] = ['new', 'preparing', 'out', 'done'];
 
-/** /order/:code — the customer follows their order. Refreshes on its own every 30 seconds. */
+/** /order/:code — the customer follows their order. Refreshes on its own every 10 seconds, and at once when they come back to the page. */
 export default function OrderStatusPage({ code }: { code: string }) {
   const { t, dir, money, language } = useI18n();
   const [order, setOrder] = useState<Tracked | null>(null);
@@ -19,8 +19,10 @@ export default function OrderStatusPage({ code }: { code: string }) {
       if (res.ok) { setOrder(res); setError(''); } else setError(res.error);
     });
     load();
-    const timer = window.setInterval(load, 30000);
-    return () => { live = false; window.clearInterval(timer); };
+    const timer = window.setInterval(() => { if (!document.hidden) load(); }, 10000);
+    const onVisible = () => { if (!document.hidden) load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { live = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [code]);
   const Back = dir === 'rtl' ? ArrowRight : ArrowLeft;
   const current = order ? STEPS.indexOf(order.status) : -1;
@@ -32,12 +34,12 @@ export default function OrderStatusPage({ code }: { code: string }) {
         <div className="nq-panel">
           {error ? <p className="nq-error" role="alert">{error}</p> : !order ? <p className="nq-muted">{t(text('جاري التحميل…', 'Loading…'))}</p> : <>
             <h1 className="nq-page-title">{t(text('طلب رقم', 'Order'))} #{order.number}</h1>
-            <p className="nq-muted">{new Date(order.createdAt).toLocaleString(language === 'ar' ? 'ar-JO' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · {order.mode === 'delivery' ? `${t(text('توصيل', 'Delivery'))}: ${order.city}` : `${t(text('استلام من المحل', 'Pickup'))}: ${order.pickupDay}${order.pickupTime ? '، ' + order.pickupTime : ''}`}</p>
+            <p className="nq-muted">{new Date(order.createdAt).toLocaleString(language === 'ar' ? 'ar-JO' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · {order.mode === 'delivery' ? `${t(text('توصيل', 'Delivery'))}${order.city ? ': ' + order.city : ''}` : [t(text('استلام من المحل', 'Pickup')), [order.pickupDay, order.pickupTime].filter(Boolean).join('، ')].filter(Boolean).join(': ')}</p>
             {order.status === 'cancelled' ? <p className="nq-status is-cancelled nq-big-status">{t(statusLabel.cancelled)}</p> : (
               <ol className="nq-steps">
                 {STEPS.map((step, index) => (
-                  <li key={step} className={index < current ? 'is-done' : index === current ? 'is-current' : ''} aria-current={index === current ? 'step' : undefined}>
-                    <span className="nq-step-dot">{index < current ? <Check size={14} aria-hidden="true" /> : index + 1}</span>
+                  <li key={step} className={index < current ? 'is-done' : index === current ? 'is-done is-current' : ''} aria-current={index === current ? 'step' : undefined}>
+                    <span className="nq-step-dot">{index <= current ? <Check size={14} aria-hidden="true" /> : index + 1}</span>
                     <span>{t(step === 'out' ? outLabel : statusLabel[step])}</span>
                   </li>
                 ))}

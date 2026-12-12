@@ -199,11 +199,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 <div className="nqa-where">
                   {order.mode === 'delivery' ? <>
                     <span className="nqa-mode"><Truck size={15} aria-hidden="true" />توصيل</span>
-                    <span>{order.city}، {order.address}</span>
+                    <span>{[order.city, order.address].filter(Boolean).join('، ') || 'ما كتب عنوان'}</span>
                     {order.location && <a href={order.location} target="_blank" rel="noreferrer"><MapPin size={15} aria-hidden="true" />الموقع</a>}
                   </> : <>
                     <span className="nqa-mode"><Store size={15} aria-hidden="true" />استلام</span>
-                    <span>{order.pickupDay}{order.pickupTime ? '، ' + order.pickupTime : ''}</span>
+                    <span>{[order.pickupDay, order.pickupTime].filter(Boolean).join('، ') || 'ما حدد يوم'}</span>
                   </>}
                 </div>
                 <ul className="nqa-items">
