@@ -53,6 +53,13 @@ nav { font-size: .9rem; color: #6b5140; }
 .benefits ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .benefits li { position: relative; padding-inline-start: 1.6rem; font-weight: 700; line-height: 1.6; }
 .benefits li::before { content: ''; position: absolute; inset-inline-start: 0; top: .45em; width: .8rem; height: .8rem; border-radius: 50%; background: #d99a2b; box-shadow: 0 0 0 3px #fbe7c0; }
+/* The long text of a honey, and two products close to it */
+.story { margin-top: 1.75rem; line-height: 1.9; }
+.story h2 { font-size: 1.15rem; margin: 1.35rem 0 .3rem; }
+.story p { margin: 0 0 .6rem; }
+.story ul { margin: 0 0 .6rem; padding-inline-start: 1.2rem; display: grid; gap: .3rem; }
+.close-products { margin-top: 1.75rem; }
+.close-products ul { margin: 0; grid-template-columns: repeat(2, minmax(0, 11rem)); }
 .shop-photo { margin: 1.5rem 0 0; }
 .shop-photo img { display: block; width: 100%; border-radius: 1.25rem; background: #f8edda; }
 .shop-photo figcaption { margin-top: .4rem; color: #6b5140; font-size: .9rem; }

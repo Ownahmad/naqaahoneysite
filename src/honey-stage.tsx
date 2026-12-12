@@ -51,6 +51,9 @@ export function HoneyStage() {
     window.dispatchEvent(new CustomEvent('naqaa:front', { detail }));
   }, [front, flat]);
 
+  // Without 3D there is no turntable to wait for: let the opening screen (public/splash.js) finish.
+  useEffect(() => { if (flat) window.dispatchEvent(new Event('naqaa:jar-ready')); }, [flat]);
+
   if (flat) return <HoneyShelf />;
   const item = product(ITEMS[front].id);
   const name = t(item.name);

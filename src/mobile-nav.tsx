@@ -43,7 +43,7 @@ function SearchSheet({ close }: { close: () => void }) {
             : <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">{results.map(product => {
               const cheapest = Math.min(...product.quantities.map(item => sizePrice(product, item)));
               return <li key={product.id}><a href={productPath(product.id)} className="focus-ring flex items-center gap-3 rounded-2xl bg-white p-2 shadow-sm active:scale-[.98]">
-                <img src={productThumbnail(product.id)} alt="" loading="lazy" decoding="async" className={`h-14 w-14 shrink-0 rounded-xl object-contain${studioShots[product.id] ? ' mix-blend-multiply' : ''}`} />
+                <img src={productThumbnail(product.id)} alt={t(product.name)} loading="lazy" decoding="async" className={`h-14 w-14 shrink-0 rounded-xl object-contain${studioShots[product.id] ? ' mix-blend-multiply' : ''}`} />
                 <span className="min-w-0 flex-1"><strong className="block truncate font-bold">{t(product.name)}</strong><span className="block truncate text-xs text-[#7a6446]">{t(product.description)}</span></span>
                 <span className="shrink-0 text-end text-sm font-extrabold text-[#9a6514]">{product.quantities.length > 1 && <small className="block text-[10px] font-bold text-[#7a6446]">{t(text('يبدأ من', 'from'))}</small>}{money(Number(cheapest.toFixed(2)))}</span>
               </a></li>;

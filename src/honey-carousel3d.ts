@@ -245,8 +245,6 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
   const front = addJar(0, [fillPlane]);
   const rest = Promise.all([front, ...items.slice(1).map((_, i) => addJar(i + 1, []))]);
   await front;
-  // If the rest are slow to arrive, skip the opening spin rather than leave the jar standing still.
-  const ready = Promise.race([rest.then(() => true), new Promise<boolean>(resolve => window.setTimeout(() => resolve(false), 6000))]);
 
   const camera = new PerspectiveCamera(30, 1, 0.1, 60);
   const look = new Vector3(0, 0.9, radius - 0.2);
@@ -272,15 +270,25 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
   stage.appendChild(canvas);
   fit();
   // The opening screen (public/splash.js) waits for all the jars; the opening spin waits for the screen to go.
-  const splashGone = document.getElementById('splash')
-    ? new Promise<void>(resolve => { window.addEventListener('naqaa:splash-done', () => resolve(), { once: true }); window.setTimeout(resolve, 15000); })
+  const splashGone = document.querySelector('#splash:not(.is-done)') /* fading out counts as gone: its event has already fired */
+    ? new Promise<void>(resolve => { window.addEventListener('naqaa:splash-done', () => resolve(), { once: true }); window.setTimeout(resolve, 60000); })
     : Promise.resolve();
-  const opening = splashGone.then(() => ready);
-  void opening.then(() => rest).then(async () => {
+  // The screen goes when every jar is there, so the spin starts at once. (Only if the screen gave up waiting on a very
+  // slow line can jars be missing: then skip the spin after a while rather than leave the jar standing still.)
+  const opening = splashGone.then(() => Promise.race([rest.then(() => true), new Promise<boolean>(resolve => window.setTimeout(() => resolve(false), 6000))]));
+  void opening.then(() => rest).then(() => new Promise(resolve => window.setTimeout(resolve, 3000))).then(async () => { // after the spin, so it stays smooth
     for (let index = 0; index < count && !gone; index++) await sharpenJar(index);
     window.dispatchEvent(new Event('naqaa:jars-sharp'));
   });
-  void rest.then(() => window.dispatchEvent(new Event('naqaa:jar-ready')));
+  void rest.then(() => {
+    // Draw every jar once behind the opening screen: all pictures and shapes are on the graphics chip before the spin.
+    if (!gone) {
+      slots.forEach(slot => { slot.holder.visible = true; slot.tinted.forEach(material => { if (material.map) renderer.initTexture(material.map); }); });
+      renderer.render(scene, camera);
+      dirty = true;
+    }
+    window.dispatchEvent(new Event('naqaa:jar-ready'));
+  });
   const resize = new ResizeObserver(() => { fit(); dirty = true; });
   resize.observe(stage);
 

@@ -64,7 +64,7 @@ export function KiloGift({ open, close, addLines, checkout, openCart, startWith 
             <div className="kg-honeys" role="radiogroup">
               {honeys.map(honey => (
                 <button key={honey.id} type="button" role="radio" aria-checked={pick === honey.id} className={`kg-honey focus-ring${pick === honey.id ? ' is-on' : ''}`} onClick={() => setPick(honey.id)}>
-                  <img src={productThumbnail(honey.id)} alt="" loading="lazy" />
+                  <img src={productThumbnail(honey.id)} alt={t(honey.name)} loading="lazy" />
                   <span>{t(honey.name).replace(/^عسل\s+/, '')}</span>
                   <b className="kg-honey-price">{money(honey.price)}</b>
                 </button>

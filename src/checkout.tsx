@@ -77,7 +77,6 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
       saveAddress: !saved && !!customer && saveAddress,
       addressLabel: form.get('addressLabel'),
       pickupDay: form.get('pickupDay'),
-      pickupTime: form.get('pickupTime') || undefined,
       note: form.get('note'),
       website: form.get('website'),
       items: cart.map(item => ({ id: item.productId, key: item.quantityKey, qty: item.count })),
@@ -88,7 +87,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
     if (!res.ok) return fail(res.error);
     setSent(true); buzz(25);
     await new Promise(resolve => window.setTimeout(resolve, 650));
-    const where = mode === 'delivery' ? ['توصيل', [body.city, body.address].filter(Boolean).join('، ')].filter(Boolean).join(': ') : ['استلام من المحل', [body.pickupDay, body.pickupTime].filter(Boolean).join('، ')].filter(Boolean).join(': ');
+    const where = mode === 'delivery' ? ['توصيل', [body.city, body.address].filter(Boolean).join('، ')].filter(Boolean).join(': ') : ['استلام من المحل', body.pickupDay].filter(Boolean).join(': ');
     const summary = [
       `السلام عليكم، هذا طلبي من موقع عسل النقاء رقم #${res.number}`,
       '',
@@ -182,12 +181,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
             {location ? t(text('تم تحديد موقعك ✓', 'Location added ✓')) : locating ? t(text('جاري تحديد الموقع…', 'Getting your location…')) : t(text('أضف موقعي على الخريطة (اختياري)', 'Add my map location (optional)'))}
           </button>
         </> : (
-          <div className="nq-grid-2">
-            <label className="nq-field"><span>{t(text('يوم الاستلام (اختياري)', 'Pickup day (optional)'))}</span><input name="pickupDay" type="date" min={today} max={addDays(today, 30)} defaultValue={today} /></label>
-            <label className="nq-field"><span>{t(text('الوقت (اختياري)', 'Time (optional)'))}</span>
-              <select name="pickupTime" defaultValue=""><option value="">{t(text('أي وقت', 'Any time'))}</option>{(config?.pickupSlots ?? []).map(slot => <option key={slot} value={slot}>{slot}</option>)}</select>
-            </label>
-          </div>
+          <label className="nq-field"><span>{t(text('يوم الاستلام (اختياري)', 'Pickup day (optional)'))}</span><input name="pickupDay" type="date" min={today} max={addDays(today, 30)} defaultValue={today} /></label>
         )}
 
         <label className="nq-field"><span>{t(text('ملاحظة (اختياري)', 'Note (optional)'))}</span><textarea name="note" rows={2} maxLength={300} /></label>
@@ -196,7 +190,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
         <div className="nq-summary">
           {lines.map(({ item, line }) => <div key={item.id} className="nq-row"><span>{t(line.name)} <span className="nq-muted">({t(line.size)}) × {item.count}</span></span><span>{money(line.unitPrice * item.count)}</span></div>)}
           <div className="nq-row nq-total"><span>{t(text('المجموع', 'Total'))}</span><strong>{money(total)}</strong></div>
-          <p className="nq-muted">{mode === 'delivery' ? t(text('الدفع عند الاستلام. أجرة التوصيل بنأكدها معك بالتلفون.', 'Cash on delivery. We confirm the delivery fee with you by phone.')) : t(text('الدفع بالمحل عند الاستلام.', 'Pay at the shop when you pick it up.'))}</p>
+          <p className="nq-muted">{mode === 'delivery' ? t(text('الدفع عند الاستلام. التوصيل مجاني للزرقاء الجديدة، ودينارين لجميع أنحاء المملكة (مش محسوبة بالمجموع).', 'Cash on delivery. Delivery is free in New Zarqa and 2 JOD anywhere else in Jordan (not included in the total).')) : t(text('الدفع بالمحل عند الاستلام.', 'Pay at the shop when you pick it up.'))}</p>
         </div>
 
         {error && <p key={shakes} className="nq-error shake" role="alert">{error}</p>}

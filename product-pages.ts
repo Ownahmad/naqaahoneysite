@@ -5,6 +5,7 @@ import type { Plugin } from 'vite';
 import { products, productPath, sizePrice, studioShots, type Product } from './src/products';
 import { productDetails } from './src/product-details';
 import { articles, articlePath, type Article } from './src/articles';
+import { closeProducts, delivery, hours, longTexts, origins, pageMeta, returns, tested } from './src/seo';
 
 const site = 'https://honeynaqaa.com';
 const phone = '0782307118';
@@ -23,9 +24,14 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
   const photo = shot ? `/images/spin/${product.id}-main.webp` : largeImage(product.image);
   const image = site + (shot ? photo : product.image);
   const name = escapeHtml(product.name.ar);
-  const title = details ? `${name} | فوائده وسعره | عسل النقاء` : `${name} | عسل النقاء`;
+  const meta = pageMeta[productPath(product.id)];
+  const title = meta ? escapeHtml(meta.title) : details ? `${name} | فوائده وسعره | عسل النقاء` : `${name} | عسل النقاء`;
   const summary = details ? `${product.description.ar} ${details.benefits.join('، ')}.` : product.description.ar;
-  const description = escapeHtml(summary);
+  const description = escapeHtml(meta?.description ?? summary);
+  // The long text's prices are the product's own, so they can never disagree with the size buttons.
+  const priceOf = (key: string) => { const size = product.quantities.find(quantity => quantity.key === key); if (!size) throw new Error(`${product.id} has no size "${key}" for its long text.`); return String(sizePrice(product, size)); };
+  const fill = (value: string) => escapeHtml(value.replace(/\{(\w+)\}/g, (_, key: string) => priceOf(key)));
+  const long = longTexts[product.id];
   const options = product.quantities.map(quantity => ({
     key: quantity.key,
     label: quantity.grams.ar === quantity.label.ar ? quantity.label.ar : `${quantity.label.ar} (${quantity.grams.ar})`,
@@ -37,7 +43,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
     '@type': 'Product',
     name: product.name.ar,
     alternateName: product.name.en,
-    description: details ? `${details.about} ${details.benefits.join('، ')}.` : product.description.ar,
+    description: long && 'text' in long[0] ? long[0].text : details ? `${details.about} ${details.benefits.join('، ')}.` : product.description.ar,
     image: [image, site + product.image],
     sku: product.id,
     url,
@@ -49,8 +55,10 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
       price: option.price,
       priceCurrency: 'JOD',
       availability: 'https://schema.org/InStock',
+      itemCondition: 'https://schema.org/NewCondition',
       url,
-      seller: { '@type': 'Organization', name: 'عسل النقاء' },
+      seller: { '@type': 'Store', '@id': `${site}/#store`, name: 'عسل النقاء' },
+      ...offerPolicies(),
     })),
   };
   const sizes = options.map(option => `<label class="size"><input type="radio" name="size" value="${escapeHtml(option.key)}" data-label="${escapeHtml(option.label)}"${option.key === defaultKey ? ' checked' : ''}><span><bdi>${escapeHtml(option.label)}</bdi><strong><bdi>${option.price}</bdi> د.أ</strong></span></label>`).join('\n          ');
@@ -73,7 +81,21 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
       <section class="benefits" aria-labelledby="benefits-title">
         <h2 id="benefits-title">فوائد ${name}</h2>
         <ul>${details.benefits.map(benefit => `<li>${escapeHtml(benefit)}</li>`).join('')}</ul>
-        <p>${escapeHtml(details.about)}</p>
+        ${long ? '' : `<p>${escapeHtml(details.about)}</p>`}
+      </section>` : '';
+  const story = long ? `
+      <section class="story">
+        ${long.map(block => 'heading' in block ? `<h2>${fill(block.heading)}</h2>` : 'list' in block ? `<ul>${block.list.map(item => `<li>${fill(item)}</li>`).join('')}</ul>` : `<p>${fill(block.text)}</p>`).join('\n        ')}
+      </section>` : '';
+  const origin = origins[product.id] ? `
+      <section class="story">
+        <h2>${/المفرق/.test(origins[product.id]) ? 'المصدر والفحص' : 'المصدر'}</h2>
+        <p>${origins[product.id]}${/المفرق/.test(origins[product.id]) ? ` ${tested}` : ''}</p>
+      </section>` : '';
+  const close = closeProducts[product.id]?.length ? `
+      <section class="article-products close-products" aria-labelledby="close-title">
+        <h2 id="close-title">منتجات قد تعجبك</h2>
+        <ul>${closeProducts[product.id].map(productCard).join('')}</ul>
       </section>` : '';
   const reading = articles.filter(article => article.products.includes(product.id));
   const related = reading.length ? `
@@ -110,7 +132,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
 </head>
 <body>
   <header>
-    <a href="/"><img src="/images/brand-logo.webp" alt="" width="48" height="48">عسل النقاء</a>
+    <a href="/"><img src="/images/brand-logo.webp" alt="شعار عسل النقاء" width="48" height="48">عسل النقاء</a>
     <a class="to-cart" href="/?cart=open">السلة <span data-cart-count hidden>0</span></a>
   </header>
   <main>
@@ -127,7 +149,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
         </fieldset>
         <button type="submit">أضف للسلة</button>
         <p class="added" data-cart-status hidden role="status"><span data-cart-message></span> <a href="/?cart=open">اذهب للسلة وأكمل الطلب ←</a></p>
-      </form>${benefits}${related}${original}
+      </form>${benefits}${origin}${story}${close}${related}${original}
     </div>
   </main>
   <footer>
@@ -169,7 +191,7 @@ function articleShell({ title, description, url, keywords, head = '', body }: { 
 </head>
 <body>
   <header>
-    <a href="/"><img src="/images/brand-logo.webp" alt="" width="48" height="48">عسل النقاء</a>
+    <a href="/"><img src="/images/brand-logo.webp" alt="شعار عسل النقاء" width="48" height="48">عسل النقاء</a>
     <a class="to-cart" href="/?cart=open">السلة</a>
   </header>
   ${body}
@@ -184,8 +206,9 @@ function articleShell({ title, description, url, keywords, head = '', body }: { 
 // The shop itself, as Google Maps lists it.
 const shop = {
   name: 'عسل النقاء',
-  street: 'شارع الكرامة',
-  city: 'الزرقاء',
+  street: 'شارع الكرامة، قبل فندق الجوابرة، مقابل المركزية لشحن السيارات',
+  city: 'الزرقاء الجديدة',
+  region: 'الزرقاء',
   plusCode: '33VP+WVQ',
   lat: 32.0948261,
   lng: 36.0872206,
@@ -195,20 +218,45 @@ const shop = {
 // Governorates the checkout delivers to (worker/util.ts CITIES).
 const deliveryCities = ['عمّان', 'الزرقاء', 'إربد', 'السلط', 'المفرق', 'جرش', 'عجلون', 'مأدبا', 'الكرك', 'الطفيلة', 'معان', 'العقبة'];
 
+/** Delivery and returns on every offer, once the owner's real numbers are in src/seo.ts. */
+const offerPolicies = () => ({
+  shippingDetails: {
+    '@type': 'OfferShippingDetails',
+    shippingRate: { '@type': 'MonetaryAmount', value: delivery.price, currency: 'JOD' },
+    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'JO' },
+  },
+  ...(returns ? { hasMerchantReturnPolicy: {
+    '@type': 'MerchantReturnPolicy',
+    applicableCountry: 'JO',
+    ...(returns.days ? {
+      returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+      merchantReturnDays: returns.days,
+      returnMethod: 'https://schema.org/ReturnInStore',
+      returnFees: returns.free ? 'https://schema.org/FreeReturn' : 'https://schema.org/ReturnFeesCustomerResponsibility',
+    } : { returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted' }),
+  } } : {}),
+});
+
 const storeData = () => ({
   '@context': 'https://schema.org',
   '@type': 'Store',
   '@id': `${site}/#store`,
   name: shop.name,
-  alternateName: 'Pure Honey - عسل النقاء',
-  description: 'محل عسل أردني في الزرقاء: عسل طبيعي مفحوص مخبريًا (سدر، جرجير، حبة البركة، حمضيات، مرار، شوكيات)، عكبر، غذاء ملكات النحل وحبوب اللقاح، مع توصيل لكل محافظات الأردن.',
+  alternateName: ['Pure Honey - عسل النقاء', 'Al-Naqaa Honey'],
+  slogan: 'عسل النقاء صحة وشفاء',
+  description: 'محل عسل أردني في الزرقاء الجديدة: عسل طبيعي مفحوص مخبريًا (سدر، جرجير، حبة البركة، حمضيات، مرار، شوكيات)، عكبر، غذاء ملكات النحل وحبوب اللقاح، مع توصيل لكل محافظات الأردن.',
   url: site,
   telephone: '+962782307118',
   image: `${site}/storefront-preview.jpg`,
   logo: `${site}/images/brand-logo.webp`,
   priceRange: '3 - 26 JOD',
   currenciesAccepted: 'JOD',
-  address: { '@type': 'PostalAddress', streetAddress: shop.street, addressLocality: shop.city, addressRegion: shop.city, addressCountry: 'JO' },
+  paymentAccepted: 'Cash',
+  address: { '@type': 'PostalAddress', streetAddress: shop.street, addressLocality: shop.city, addressRegion: shop.region, addressCountry: 'JO' },
+  openingHoursSpecification: [
+    { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'], ...hours.week },
+    { '@type': 'OpeningHoursSpecification', dayOfWeek: 'Friday', ...hours.friday },
+  ],
   geo: { '@type': 'GeoCoordinates', latitude: shop.lat, longitude: shop.lng },
   hasMap: shop.map,
   areaServed: { '@type': 'Country', name: 'الأردن' },
@@ -220,19 +268,20 @@ function renderLocal(kind: 'zarqa' | 'delivery') {
   const list = `<ul>${honey.map(product => productCard(product.id)).join('')}</ul>`;
   if (kind === 'zarqa') {
     return articleShell({
-      title: 'محل عسل في الزرقاء | عسل النقاء - شارع الكرامة',
-      description: 'عسل النقاء محل عسل طبيعي في الزرقاء، شارع الكرامة. عسل سدر، جرجير، حبة البركة، حمضيات ومرار مفحوص مخبريًا، مع عكبر وغذاء ملكات النحل. زورنا وتذوّق قبل ما تشتري.',
+      title: pageMeta['/zarqa/'].title,
+      description: pageMeta['/zarqa/'].description,
       url: `${site}/zarqa/`,
       keywords: ['محل عسل في الزرقاء', 'عسل الزرقاء', 'عسل طبيعي الزرقاء', 'محل عسل شارع الكرامة', 'عسل بلدي الزرقاء'],
       head: `<script type="application/ld+json">${JSON.stringify(storeData()).replace(/</g, '\\u003c')}</script>`,
       body: `<main class="article">
     <article>
       <nav aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / محل الزرقاء</nav>
-      <h1>محل عسل النقاء في الزرقاء</h1>
-      <p class="lead">عسل النقاء محل عسل أردني في الزرقاء، على شارع الكرامة. عندنا أنواع العسل الطبيعي المفحوص مخبريًا ومختوم من نقابة النحالين الأردنيين، ومنتجات النحل، وصابون العسل، ومنتجات ديرمودير للعناية بالبشرة.</p>
+      <h1>محل عسل النقاء في الزرقاء الجديدة</h1>
+      <p class="lead">عسل النقاء محل عسل أردني في الزرقاء الجديدة، على شارع الكرامة. عندنا أنواع العسل الطبيعي المفحوص مخبريًا ومختوم من نقابة النحالين الأردنيين، ومنتجات النحل، وصابون العسل، ومنتجات ديرمودير للعناية بالبشرة.</p>
       <h2>العنوان والتواصل</h2>
       <ul>
-        <li>العنوان: ${shop.street}، ${shop.city}، الأردن (<bdi dir="ltr">${shop.plusCode}</bdi>)</li>
+        <li><strong>الدوام: ${hours.text}</strong></li>
+        <li>العنوان: ${shop.city}، ${shop.street}، الأردن (<bdi dir="ltr">${shop.plusCode}</bdi>)</li>
         <li>التلفون والواتساب: <a href="tel:+962782307118" dir="ltr">0782307118</a></li>
         <li><a href="${shop.map}" target="_blank" rel="noopener">افتح موقع المحل على خرائط Google</a></li>
       </ul>
@@ -253,8 +302,8 @@ function renderLocal(kind: 'zarqa' | 'delivery') {
     });
   }
   return articleShell({
-    title: 'توصيل عسل طبيعي لكل محافظات الأردن | عسل النقاء',
-    description: `اطلب عسل طبيعي أصلي من عسل النقاء ونوصلك لباب البيت في ${deliveryCities.join('، ')}. عسل سدر، جرجير، حبة البركة وأكثر.`,
+    title: pageMeta['/delivery/'].title,
+    description: pageMeta['/delivery/'].description,
     url: `${site}/delivery/`,
     keywords: ['توصيل عسل', 'توصيل عسل عمان', 'عسل اونلاين الأردن', 'شراء عسل اونلاين', 'توصيل عسل اربد', 'عسل طبيعي توصيل'],
     head: `<script type="application/ld+json">${JSON.stringify(storeData()).replace(/</g, '\\u003c')}</script>`,
@@ -265,6 +314,8 @@ function renderLocal(kind: 'zarqa' | 'delivery') {
       <p class="lead">من محلنا في الزرقاء نوصل العسل الطبيعي ومنتجات النحل لباب بيتك في كل محافظات المملكة.</p>
       <h2>المحافظات اللي بنوصلها</h2>
       <ul class="cities">${deliveryCities.map(city => `<li>${city}</li>`).join('')}</ul>
+      <h2>أجرة التوصيل</h2>
+      <p>التوصيل مجاني للزرقاء الجديدة، ودينارين لجميع أنحاء المملكة، وعلى مدار الأسبوع.</p>
       <h2>كيف تطلب؟</h2>
       <ol>
         <li>اختار المنتج والحجم من صفحة المنتج واضغط «أضف للسلة».</li>
@@ -286,8 +337,8 @@ const faq: [string, string][] = [
   ['كيف أطلب من عسل النقاء؟', 'اختار المنتج والحجم من الموقع واضغط «أضف للسلة»، وبعدين افتح السلة واختار توصيل أو استلام من المحل. بنتواصل معك على التلفون لتأكيد الطلب. وبتقدر تطلب كمان على الواتساب 0782307118.'],
   ['كيف بدفع؟', 'الدفع عند الاستلام: كاش لما يوصلك الطلب، أو لما تستلمه من المحل.'],
   ['لوين بتوصلوا؟', `بنوصل لكل محافظات الأردن: ${deliveryCities.join('، ')}.`],
-  ['كم أجرة التوصيل؟', 'أجرة التوصيل بتختلف حسب المحافظة، وبنأكدها معك على التلفون قبل ما نبعت الطلب.'],
-  ['بقدر أستلم من المحل؟', `أكيد. اختار «استلام من المحل» بالسلة وحدد اليوم والوقت اللي بناسبك، وتعال على محلنا في ${shop.street}، ${shop.city}.`],
+  ['كم أجرة التوصيل؟', 'التوصيل مجاني للزرقاء الجديدة، ودينارين لجميع أنحاء المملكة، وعلى مدار الأسبوع.'],
+  ['بقدر أستلم من المحل؟', `أكيد. اختار «استلام من المحل» بالسلة وحدد اليوم والوقت اللي بناسبك، وتعال على محلنا في ${shop.city}، ${shop.street}.`],
   ['بقدر أتذوق العسل قبل ما أشتري؟', 'نعم، زورنا بالمحل وتذوّق الأنواع قبل ما تختار.'],
   ['كيف بعرف إنه عسلكم أصلي؟', 'عسلنا مفحوص مخبريًا، وعليه ختم نقابة النحالين الأردنيين ورمز QR للتتبع.'],
   ['شو الأحجام المتوفرة؟', 'أنواع العسل متوفرة بالكيلو ونصف الكيلو والوقية (250 غرام) لبعض الأنواع. ومنتجات النحل والعناية بالبشرة بعبواتها.'],
@@ -303,8 +354,8 @@ function renderFaq() {
     mainEntity: faq.map(([question, answer]) => ({ '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer } })),
   };
   return articleShell({
-    title: 'أسئلة شائعة: الطلب والتوصيل والدفع | عسل النقاء',
-    description: 'أجوبة أسئلة زباين عسل النقاء: كيف تطلب، الدفع عند الاستلام، التوصيل لكل محافظات الأردن، الاستلام من المحل في الزرقاء، وحفظ العسل.',
+    title: pageMeta['/faq/'].title,
+    description: pageMeta['/faq/'].description,
     url: `${site}/faq/`,
     keywords: ['عسل النقاء', 'طلب عسل اونلاين', 'توصيل عسل الأردن', 'الدفع عند الاستلام عسل'],
     head: `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`,
@@ -327,8 +378,8 @@ function homeFallback() {
   // Visitors see the opening screen from index.html (#splash) on top of this; the text is for search engines
   // and only shows if the app hasn't started after 15 seconds.
   return `<div class="prerender" style="max-width:60rem;margin:auto;padding:2rem 1.25rem;color:#f1dfb5;background:#0b0705;font-family:system-ui,sans-serif;line-height:1.7">
-      <h1>عسل النقاء: محل عسل طبيعي أصلي في الزرقاء، الأردن</h1>
-      <p>عسل طبيعي مفحوص مخبريًا ومختوم من نقابة النحالين الأردنيين: عسل سدر، جرجير، حبة البركة، حمضيات، مرار، شوكيات، وعسل أبيض، مع العكبر وغذاء ملكات النحل وحبوب اللقاح. اطلب من الموقع ونوصلك لكل محافظات الأردن، أو زورنا في ${shop.street}، ${shop.city}. تلفون: 0782307118.</p>
+      <h1>عسل النقاء: محل عسل طبيعي أصلي في الزرقاء الجديدة، الأردن</h1>
+      <p>عسل طبيعي مفحوص مخبريًا ومختوم من نقابة النحالين الأردنيين: عسل سدر، جرجير، حبة البركة، حمضيات، مرار، شوكيات، وعسل أبيض، مع العكبر وغذاء ملكات النحل وحبوب اللقاح. اطلب من الموقع ونوصلك لكل محافظات الأردن، أو زورنا في ${shop.city}، ${shop.street}. الدوام: ${hours.text}. تلفون: 0782307118.</p>
       ${groups.map(section).join('\n      ')}
       <h2>مقالات</h2><ul>${articles.map(article => `<li><a href="${articlePath(article.slug)}">${escapeHtml(article.title)}</a></li>`).join('')}</ul>
       <p><a href="/zarqa/">محلنا في الزرقاء</a> · <a href="/delivery/">التوصيل لكل المحافظات</a></p>
@@ -339,7 +390,7 @@ function productCard(id: string) {
   const product = products.find(item => item.id === id);
   if (!product) return '';
   const image = studioShots[id] ? `/catalog-thumbnails/${id}.webp` : largeImage(product.image);
-  return `<li><a href="${productPath(id)}"><img src="${escapeHtml(image)}" alt="" loading="lazy" decoding="async"><span>${escapeHtml(product.name.ar)}</span><strong><bdi>${product.price}</bdi> د.أ</strong></a></li>`;
+  return `<li><a href="${productPath(id)}"><img src="${escapeHtml(image)}" alt="${escapeHtml(product.name.ar)} من عسل النقاء" loading="lazy" decoding="async"><span>${escapeHtml(product.name.ar)}</span><strong><bdi>${product.price}</bdi> د.أ</strong></a></li>`;
 }
 
 function renderArticle(article: Article) {
@@ -389,8 +440,8 @@ function renderArticle(article: Article) {
 
 function renderArticleIndex() {
   return articleShell({
-    title: 'مقالات عن العسل ومنتجات النحل | عسل النقاء',
-    description: 'مقالات عسل النقاء: فوائد أنواع العسل، كيف تعرف العسل الأصلي، منتجات النحل، صابون العسل، والعناية بالبشرة.',
+    title: pageMeta['/articles/'].title,
+    description: pageMeta['/articles/'].description,
     url: `${site}/articles/`,
     body: `<main class="article">
     <article>

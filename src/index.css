@@ -418,3 +418,6 @@ body { background-color: #fff; background-image: none; }
 @media (max-width: 899px) {
   .hero-benefits, .hero-verse-line { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(20, 11, 3, .78); }
 }
+
+/* While the opening screen counts (public/splash.js), what sits below the hero waits with its pictures. */
+.is-opening .shop-hero ~ :is(section, footer) { display: none; }
