@@ -23,7 +23,7 @@ import { buzz, HoldToConfirm, SlideToConfirm, useTweenedNumber } from './button-
 
 /** The most of one item a single order can hold (the server refuses more). */
 const MAX_QTY = 99;
-import { BUNDLE_KEY, bundles, orderLine, products, productPath, productThumbnail, studioShots, type Bundle, type FilterKey, type Product } from './products';
+import { BUNDLE_KEY, bundles, orderLine, products, productPath, productThumbnail, sizePrice, studioShots, type Bundle, type FilterKey, type Product } from './products';
 
 // The dashboard is its own bundle, so shoppers never download it.
 const AdminPage = lazy(() => import('./admin/admin'));
@@ -133,7 +133,7 @@ function ProductCard({ product, favorite, onFavorite, onAdd }: { product: Produc
   const { t, s, money, dir } = useI18n();
   const [quantityKey, setQuantityKey] = useState(() => product.quantities.find(item => item.key === 'half')?.key ?? product.quantities[0].key);
   const selected = product.quantities.find(item => item.key === quantityKey) ?? product.quantities[0];
-  const price = Number((product.price * selected.multiplier).toFixed(2));
+  const price = sizePrice(product, selected);
   const category = product.category === 'honey' ? s.honey : product.category === 'bee' ? s.beeProducts : s.dermoder;
   // "Add to cart" turns into a check for a moment; the star pops when saved.
   const [added, setAdded] = useState(0);
@@ -231,7 +231,7 @@ function ProductCatalog({ filter, setFilter, favorites, onFavorite, onAdd }: { f
       if (dx || dy) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' });
     });
   }, [sort]);
-  const cheapest = (product: Product) => Math.min(...product.quantities.map(item => product.price * item.multiplier));
+  const cheapest = (product: Product) => Math.min(...product.quantities.map(item => sizePrice(product, item)));
   const filtered = products.filter(product => {
     if (filter === 'favorites') return favorites.includes(product.id);
     return filter === 'all' || product.category === filter;

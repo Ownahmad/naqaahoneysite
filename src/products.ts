@@ -3,7 +3,8 @@ import { text } from './text';
 type Localized = ReturnType<typeof text>;
 export type FilterKey = 'all' | 'honey' | 'bee' | 'dermoder';
 // `short` is the chip text on phones, where the product grid is two columns wide.
-type QuantityOption = { key: string; label: Localized; grams: Localized; multiplier: number; short?: Localized };
+// `price` sets a size's price by hand; without it the price is the kilo price times `multiplier` (the size's weight in kilos).
+type QuantityOption = { key: string; label: Localized; grams: Localized; multiplier: number; short?: Localized; price?: number };
 export type Product = { id: string; name: Localized; description: Localized; price: number; image: string; category: FilterKey; tone: Localized; quantities: QuantityOption[] };
 
 const quantities = {
@@ -14,21 +15,23 @@ const quantities = {
   jar: { key: 'jar', label: text('عبوة', 'Jar'), grams: text('1 عبوة', '1 jar'), multiplier: 1 },
   bottle: { key: 'bottle', label: text('عبوة', 'Bottle'), grams: text('1 عبوة', '1 bottle'), multiplier: 1 },
 };
-const honeySizes = [quantities.kilo, quantities.half, quantities.ounce];
+// Only some honeys also come in a 250 g jar (wuqiyya): sidr, jarjeer, citrus, black-seed, marar and nuts.
+const honeySizes = [quantities.kilo, quantities.half];
+const honeySizesWithOunce = [...honeySizes, quantities.ounce];
 const q = (key: string, arLabel: string, enLabel: string, arGrams: string, enGrams: string): QuantityOption =>
   ({ key, label: text(arLabel, enLabel), grams: text(arGrams, enGrams), multiplier: 1 });
 
 export const products: Product[] = [
-  { id: 'jarjeer', name: text('عسل الجرجير', 'Arugula Honey'), description: text("عسل متبلور من زهرة نبات الجرجير، متوفر بالكيلو ونصف الكيلو والوقية.", "Crystallized honey from arugula flowers, in 1 kg, 500 g and 250 g jars."), price: 26, image: '/images/arugula-honey-promo.jpg', category: 'honey', tone: text('متبلور', 'Crystallized'), quantities: honeySizes },
-  { id: 'sidr', name: text('عسل سدر بيشاور', 'Peshawar Sidr Honey'), description: text("عسل سدر بيشاور بطعم قوي، متوفر بالكيلو ونصف الكيلو والوقية.", "Bold-tasting Peshawar sidr honey in 1 kg, 500 g and 250 g jars."), price: 24, image: '/images/peshawar-sidr-honey-promo.jpg', category: 'honey', tone: text('داكن', 'Dark'), quantities: honeySizes },
-  { id: 'marar', name: text('عسل مرار', 'Marar Honey'), description: text("عسل مرار بمذاق بري فريد، متوفر بثلاثة أوزان.", "Marar honey with a distinctive wild taste, in three jar sizes."), price: 22, image: '/images/marar-honey-product.webp', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizes },
-  { id: 'black-seed', name: text('عسل حبة البركة', 'Black Seed Honey'), description: text("عسل داكن من نبات حبة البركة، المعروف بالقزحة، متوفر بثلاثة أوزان.", "Dark honey from the black seed plant, available in three jar sizes."), price: 12, image: '/images/black-seed-honey-promo.jpg', category: 'honey', tone: text('داكن', 'Dark'), quantities: honeySizes },
-  { id: 'spring', name: text('عسل أزهار الربيع', 'Spring Blossom Honey'), description: text("عسل ذهبي من رحيق أزهار الربيع الصحراوية، متوفر بثلاثة أوزان.", "Golden honey from desert spring blossom nectar, available in three jar sizes."), price: 22, image: '/images/spring-honey-product.webp', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizes },
+  { id: 'jarjeer', name: text('عسل الجرجير', 'Arugula Honey'), description: text("عسل متبلور من زهرة نبات الجرجير، متوفر بالكيلو ونصف الكيلو والوقية.", "Crystallized honey from arugula flowers, in 1 kg, 500 g and 250 g jars."), price: 26, image: '/images/arugula-honey-promo.jpg', category: 'honey', tone: text('متبلور', 'Crystallized'), quantities: [...honeySizes, { ...quantities.ounce, price: 7 }] },
+  { id: 'sidr', name: text('عسل سدر بيشاور', 'Peshawar Sidr Honey'), description: text("عسل سدر بيشاور بطعم قوي، متوفر بالكيلو ونصف الكيلو والوقية.", "Bold-tasting Peshawar sidr honey in 1 kg, 500 g and 250 g jars."), price: 24, image: '/images/peshawar-sidr-honey-promo.jpg', category: 'honey', tone: text('داكن', 'Dark'), quantities: honeySizesWithOunce },
+  { id: 'marar', name: text('عسل مرار', 'Marar Honey'), description: text("عسل مرار بمذاق بري فريد، متوفر بثلاثة أوزان.", "Marar honey with a distinctive wild taste, in three jar sizes."), price: 22, image: '/images/marar-honey-product.webp', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizesWithOunce },
+  { id: 'black-seed', name: text('عسل حبة البركة', 'Black Seed Honey'), description: text("عسل داكن من نبات حبة البركة، المعروف بالقزحة، متوفر بثلاثة أوزان.", "Dark honey from the black seed plant, available in three jar sizes."), price: 12, image: '/images/black-seed-honey-promo.jpg', category: 'honey', tone: text('داكن', 'Dark'), quantities: honeySizesWithOunce },
+  { id: 'spring', name: text('عسل أزهار الربيع', 'Spring Blossom Honey'), description: text("عسل ذهبي من رحيق أزهار الربيع الصحراوية، متوفر بالكيلو ونصف الكيلو.", "Golden honey from desert spring blossom nectar, in 1 kg and 500 g jars."), price: 22, image: '/images/spring-honey-product.webp', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizes },
   { id: 'white', name: text('عسل أبيض', 'White Honey'), description: text("عسل ناصع كالثلج، ناعم كالقشطة، بحلاوة هادئة تذوب في الفم.", "Snow-white honey with a creamy texture and a mellow sweetness that melts in the mouth."), price: 24, image: '/images/IMG-20260916-WA0010_1789507618319.jpg', category: 'honey', tone: text('فاتح', 'Light'), quantities: honeySizes },
-  { id: 'citrus', name: text('عسل الحمضيات', 'Citrus Honey'), description: text("عسل الحمضيات بمذاق لذيذ وراقٍ، متوفر بالكيلو ونصف الكيلو والوقية.", "Citrus honey with a delicate flavor, in 1 kg, 500 g and 250 g jars."), price: 12, image: '/images/citrus-honey-promo.jpg', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizes },
+  { id: 'citrus', name: text('عسل الحمضيات', 'Citrus Honey'), description: text("عسل الحمضيات بمذاق لذيذ وراقٍ، متوفر بالكيلو ونصف الكيلو والوقية.", "Citrus honey with a delicate flavor, in 1 kg, 500 g and 250 g jars."), price: 12, image: '/images/citrus-honey-promo.jpg', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizesWithOunce },
   { id: 'coriander-parsley', name: text('عسل الكزبرة والبقدونس', 'Coriander & Parsley Honey'), description: text("عسل طبيعي من أزهار الكزبرة والبقدونس، متوفر بالكيلو ونصف الكيلو.", "Natural honey from coriander and parsley flowers, in 1 kg and 500 g jars."), price: 18, image: '/images/spin/coriander-parsley-main.webp', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: [quantities.kilo, quantities.half] },
-  { id: 'nuts', name: text('عسل المكسرات', 'Honey with Nuts'), description: text("مزيج غني من العسل الطبيعي والمكسرات الفاخرة، متوفر بثلاثة أوزان.", "A rich blend of natural honey and premium nuts, available in three jar sizes."), price: 14, image: '/images/IMG-20260916-WA0004_1789507618408.jpg', category: 'honey', tone: text('داكن', 'Dark'), quantities: honeySizes },
-  { id: 'shoukayat', name: text('عسل الشوكيات', 'Thistle Honey'), description: text("عسل الشوكيات بطعم طبيعي وطابع بري قوي، متوفر بثلاثة أوزان.", "Thistle honey with a bold, wild flavor, available in three jar sizes."), price: 22, image: '/images/IMG-20260916-WA0018_1789507618445.jpg', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizes },
+  { id: 'nuts', name: text('عسل المكسرات', 'Honey with Nuts'), description: text("مزيج غني من العسل الطبيعي والمكسرات الفاخرة، متوفر بثلاثة أوزان.", "A rich blend of natural honey and premium nuts, available in three jar sizes."), price: 14, image: '/images/IMG-20260916-WA0004_1789507618408.jpg', category: 'honey', tone: text('داكن', 'Dark'), quantities: honeySizesWithOunce },
+  { id: 'shoukayat', name: text('عسل الشوكيات', 'Thistle Honey'), description: text("عسل الشوكيات بطعم طبيعي وطابع بري قوي، متوفر بالكيلو ونصف الكيلو.", "Thistle honey with a bold, wild flavor, in 1 kg and 500 g jars."), price: 22, image: '/images/IMG-20260916-WA0018_1789507618445.jpg', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizes },
   { id: 'royal-jelly', name: text('غذاء ملكات النحل', 'Royal Jelly'), description: text("غذاء ملكات النحل من عسل النقاء، في عبوة 10 غرامات.", "Pure Honey royal jelly in a 10 g jar."), price: 6, image: '/images/IMG-20260916-WA0009_1789507618253.jpg', category: 'bee', tone: text('١٠ غ', '10 g'), quantities: [q('jar', '١٠ غ', '10 g', 'عبوة', 'Jar')] },
   { id: 'soap-honey', name: text('صابونة عسل', 'Honey Soap'), description: text("صابونة عسل Bee Protectors لتنظيف البشرة بلطف وترطيبها.", "Bee Protectors honey soap for gentle cleansing and moisturizing."), price: 3, image: '/images/IMG-20260916-WA0012_1789507618229.jpg', category: 'bee', tone: text('قطعة', 'Piece'), quantities: [quantities.piece] },
   { id: 'soap-honey-pollen', name: text('صابونة العسل وحبوب اللقاح', 'Honey & Pollen Soap'), description: text("صابونة Bee Protectors بالعسل وحبوب اللقاح للعناية بالبشرة وترطيبها.", "Bee Protectors honey and pollen soap for skin care and moisturizing."), price: 3, image: '/images/IMG-20260916-WA0003_1789507618428.jpg', category: 'bee', tone: text('قطعة', 'Piece'), quantities: [quantities.piece] },
@@ -46,6 +49,7 @@ export const products: Product[] = [
   { id: 'dermoder-cleansing-gel', name: text('جل مقشر ومنظف Dermoder', 'Dermoder Exfoliating Cleansing Gel'), description: text("جل ديرمودير لتنظيف وتقشير الوجه والجسم وإزالة الشوائب وخلايا الجلد الميتة.", "Dermoder exfoliating gel for cleansing the face and body and removing impurities and dead skin cells."), price: 19.95, image: '/images/809585272_1123856079996861_5395134766329259573_n_1789665145348.jpg', category: 'dermoder', tone: text('٢٥٠ مل', '250 ml'), quantities: [q('bottle', 'عبوة', 'Bottle', '٢٥٠ مل', '250 ml')] },
 ];
 
+export const sizePrice = (product: Product, size: QuantityOption) => size.price ?? Number((product.price * size.multiplier).toFixed(2));
 export const productPath = (id: string) => `/products/${id}/`;
 export const productThumbnail = (id: string) => `/catalog-thumbnails/${id}.webp`;
 
@@ -78,5 +82,5 @@ export function orderLine(productId: string, quantityKey: string): { name: Local
   const product = products.find(entry => entry.id === productId);
   const quantity = product?.quantities.find(entry => entry.key === quantityKey);
   if (!product || !quantity) return null;
-  return { name: product.name, size: quantity.label, unitPrice: Number((product.price * quantity.multiplier).toFixed(2)), thumb: productThumbnail(product.id) };
+  return { name: product.name, size: quantity.label, unitPrice: sizePrice(product, quantity), thumb: productThumbnail(product.id) };
 }

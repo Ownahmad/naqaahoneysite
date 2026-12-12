@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { OutputBundle } from 'rollup';
 import type { Plugin } from 'vite';
-import { products, productPath, studioShots, type Product } from './src/products';
+import { products, productPath, sizePrice, studioShots, type Product } from './src/products';
 import { productDetails } from './src/product-details';
 import { articles, articlePath, type Article } from './src/articles';
 
@@ -29,7 +29,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
   const options = product.quantities.map(quantity => ({
     key: quantity.key,
     label: quantity.grams.ar === quantity.label.ar ? quantity.label.ar : `${quantity.label.ar} (${quantity.grams.ar})`,
-    price: Number((product.price * quantity.multiplier).toFixed(2)),
+    price: sizePrice(product, quantity),
   }));
   const defaultKey = product.quantities.find(quantity => quantity.key === 'half')?.key ?? product.quantities[0].key;
   const structuredData = {
@@ -289,7 +289,7 @@ const faq: [string, string][] = [
   ['بقدر أستلم من المحل؟', `أكيد. اختار «استلام من المحل» بالسلة وحدد اليوم والوقت اللي بناسبك، وتعال على محلنا في ${shop.street}، ${shop.city}.`],
   ['بقدر أتذوق العسل قبل ما أشتري؟', 'نعم، زورنا بالمحل وتذوّق الأنواع قبل ما تختار.'],
   ['كيف بعرف إنه عسلكم أصلي؟', 'عسلنا مفحوص مخبريًا، وعليه ختم نقابة النحالين الأردنيين ورمز QR للتتبع.'],
-  ['شو الأحجام المتوفرة؟', 'أنواع العسل متوفرة بالكيلو ونصف الكيلو والوقية (250 غرام). ومنتجات النحل والعناية بالبشرة بعبواتها.'],
+  ['شو الأحجام المتوفرة؟', 'أنواع العسل متوفرة بالكيلو ونصف الكيلو والوقية (250 غرام) لبعض الأنواع. ومنتجات النحل والعناية بالبشرة بعبواتها.'],
   ['العسل تبلور (جمد)، هل فيه مشكلة؟', 'لا، التبلور طبيعي بمعظم أنواع العسل الأصلي، خصوصًا عسل الجرجير. إذا بدك ترجعه سائل حط العبوة بماي دافي (أقل من 40 درجة) وحرّكه.'],
   ['كيف بحفظ العسل؟', 'بعبوة مسكرة، بدرجة حرارة الغرفة، بعيد عن الشمس والرطوبة. لا تحطه بالثلاجة، واستعمل معلقة ناشفة.'],
   ['بقدر أعطي العسل لطفلي الرضيع؟', 'لا، ممنوع العسل قبل عمر السنة. بعد السنة بكميات صغيرة.'],

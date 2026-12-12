@@ -393,7 +393,7 @@ export const articles: Article[] = [
     sections: [
       {
         heading: 'أسعار العسل في عسل النقاء (للكيلو)',
-        paragraphs: ['الأسعار بالدينار الأردني للكيلو، ومتوفر كذلك نصف كيلو ووقية (250 غرام):'],
+        paragraphs: ['الأسعار بالدينار الأردني للكيلو، ومتوفر كذلك نصف كيلو، ووقية (250 غرام) لبعض الأنواع:'],
         list: products
           .filter(product => product.category === 'honey')
           .sort((a, b) => b.price - a.price)

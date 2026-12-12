@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Facebook, HelpCircle, Instagram, MapPin, MessageCircle, Phone, Search, ShoppingCart, Truck, X } from 'lucide-react';
 import { text, useI18n } from '@/i18n';
-import { productPath, productThumbnail, products, studioShots } from './products';
+import { productPath, productThumbnail, products, sizePrice, studioShots } from './products';
 import { buzz, CopyButton } from './button-effects';
 import './mobile-nav.css';
 
@@ -41,7 +41,7 @@ function SearchSheet({ close }: { close: () => void }) {
           {results.length === 0
             ? <p className="p-6 text-center text-sm text-[#7a6446]">{t(text('ما لقينا منتج بهالاسم. جرّب كلمة ثانية أو اسألنا على واتساب.', 'No product matches. Try another word or ask us on WhatsApp.'))}</p>
             : <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">{results.map(product => {
-              const cheapest = Math.min(...product.quantities.map(item => product.price * item.multiplier));
+              const cheapest = Math.min(...product.quantities.map(item => sizePrice(product, item)));
               return <li key={product.id}><a href={productPath(product.id)} className="focus-ring flex items-center gap-3 rounded-2xl bg-white p-2 shadow-sm active:scale-[.98]">
                 <img src={productThumbnail(product.id)} alt="" loading="lazy" decoding="async" className={`h-14 w-14 shrink-0 rounded-xl object-contain${studioShots[product.id] ? ' mix-blend-multiply' : ''}`} />
                 <span className="min-w-0 flex-1"><strong className="block truncate font-bold">{t(product.name)}</strong><span className="block truncate text-xs text-[#7a6446]">{t(product.description)}</span></span>
