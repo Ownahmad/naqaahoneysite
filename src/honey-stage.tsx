@@ -61,7 +61,7 @@ export function HoneyStage() {
     <div className="honey-stage">
       <span key={shortName} className="hst-word" aria-hidden="true">{shortName}</span>
       <div ref={stage} className="hst-canvas" onClick={open}>
-        <img className="hst-poster" src="/images/sidr-poster.webp" alt="" aria-hidden="true" />
+        <img className="hst-poster" src="/images/builder/sidr.webp" alt="" aria-hidden="true" />
       </div>
       {/* Arrows sit left and right as they point: the left one brings the jar on the left to the front. */}
       <div className="hst-caption" dir="ltr" aria-live="polite">

@@ -139,23 +139,7 @@ function buildJar(model: Model, wrap: Texture, top: Texture | null, anisotropy: 
   lidGroup.add(lid);
   group.add(lidGroup);
 
-  /** Swap the light first pictures for the sharp ones, in place. */
-  const sharpen = (sharpWrap: Texture, sharpTop: Texture | null) => {
-    sharpWrap.colorSpace = SRGBColorSpace;
-    sharpWrap.wrapS = RepeatWrapping;
-    sharpWrap.anisotropy = anisotropy;
-    sharpWrap.minFilter = LinearMipmapLinearFilter;
-    if (sharpTop) sharpTop.colorSpace = SRGBColorSpace;
-    tinted.forEach(material => {
-      const sharp = material.map === wrap ? sharpWrap : material.map && material.map === top ? sharpTop : null;
-      if (!sharp) return;
-      material.map = sharp;
-    });
-    wrap.dispose();
-    if (sharpTop) top?.dispose();
-  };
-
-  return { group, glass, lidGroup, tinted, widest, sharpen };
+  return { group, glass, lidGroup, tinted, widest };
 }
 
 export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], onFront: (index: number) => void): Promise<Carousel | null> {
@@ -200,7 +184,7 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
   // The front jar fills from the bottom: a clipping plane that rises through it.
   const fillPlane = new Plane(new Vector3(0, -1, 0), 0);
 
-  type Slot = { holder: Group; tinted: MeshBasicMaterial[]; glass?: Mesh; lidGroup?: Group; sharpen?: (wrap: Texture, top: Texture | null) => void };
+  type Slot = { holder: Group; tinted: MeshBasicMaterial[]; glass?: Mesh; lidGroup?: Group };
   const slots: Slot[] = items.map((_, index) => {
     const holder = new Group();
     const angle = index * stepAngle;
@@ -215,7 +199,7 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
   const addJar = async (index: number, clip: Plane[]) => {
     const item = items[index], model = models[item.id];
     if (!model) return;
-    const [wrap, top] = await Promise.all([load(`/models/lite/${item.id}-wrap.webp`), model.top ? load(`/models/lite/${item.id}-top.webp`) : Promise.resolve(null)]);
+    const [wrap, top] = await Promise.all([load(`/models/hd/${item.id}-wrap.webp`), model.top ? load(`/models/hd/${item.id}-top.webp`) : Promise.resolve(null)]);
     if (!wrap) return;
     const jar = buildJar(model, wrap, top, anisotropy, clip);
     jar.group.scale.setScalar(item.scale);
@@ -224,19 +208,7 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.002;
     slots[index].holder.add(floor, jar.group);
-    Object.assign(slots[index], { tinted: jar.tinted, glass: jar.glass, lidGroup: jar.lidGroup, sharpen: jar.sharpen });
-    dirty = true;
-  };
-  // The jars open with light pictures (~20 KB each) so the whole turntable shows at once; the sharp ones replace them
-  // afterwards, one jar at a time in the order they come to the front.
-  let gone = false;
-  const sharpenJar = async (index: number) => {
-    const id = items[index].id;
-    const [wrap, top] = await Promise.all([load(`/models/hd/${id}-wrap.webp`), models[id]?.top ? load(`/models/hd/${id}-top.webp`) : Promise.resolve(null)]);
-    if (gone || !wrap) return;
-    renderer.initTexture(wrap);
-    if (top) renderer.initTexture(top);
-    slots[index].sharpen?.(wrap, top);
+    Object.assign(slots[index], { tinted: jar.tinted, glass: jar.glass, lidGroup: jar.lidGroup });
     dirty = true;
   };
 
@@ -270,16 +242,12 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
   };
   stage.appendChild(canvas);
   fit();
-  // The opening screen (public/splash.js) waits for all the jars; the opening spin waits for the screen to go.
+  // The opening screen (public/splash.js) waits for this first jar; the opening spin waits for the screen to go.
   const splashGone = document.getElementById('splash')
-    ? new Promise<void>(resolve => { window.addEventListener('naqaa:splash-done', () => resolve(), { once: true }); window.setTimeout(resolve, 15000); })
+    ? new Promise<void>(resolve => { window.addEventListener('naqaa:splash-done', () => resolve(), { once: true }); window.setTimeout(resolve, 9000); })
     : Promise.resolve();
   const opening = splashGone.then(() => ready);
-  void opening.then(() => rest).then(async () => {
-    for (let index = 0; index < count && !gone; index++) await sharpenJar(index);
-    window.dispatchEvent(new Event('naqaa:jars-sharp'));
-  });
-  void rest.then(() => window.dispatchEvent(new Event('naqaa:jar-ready')));
+  window.dispatchEvent(new Event('naqaa:jar-ready'));
   const resize = new ResizeObserver(() => { fit(); dirty = true; });
   resize.observe(stage);
 
@@ -382,7 +350,6 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
     // the jar facing the reader right now (where the turntable is heading if it is mid-turn)
     front: () => ((Math.round(-to / stepAngle) % count) + count) % count,
     destroy: () => {
-      gone = true;
       renderer.setAnimationLoop(null);
       resize.disconnect();
       io.disconnect();

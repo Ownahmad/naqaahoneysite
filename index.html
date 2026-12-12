@@ -51,15 +51,16 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <!-- the home page's first backdrop (sidr), phone or wide, fetched with the page -->
     <link rel="preload" as="image" href="/images/backdrops/sidr-m.webp" media="(max-width: 899px)" fetchpriority="high">
-    <link rel="preload" as="image" href="/images/backdrops/sidr-1600.webp" media="(min-width: 900px)" fetchpriority="low">
+    <link rel="preload" as="image" href="/images/backdrops/sidr-1600.webp" media="(min-width: 900px)" fetchpriority="high">
     <link rel="preload" as="image" href="/images/brand-logo-splash.webp" fetchpriority="high">
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/almarai-800-arabic.woff2" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   </head>
   <body>
     <!-- Opening screen of the home page: logo and a 0-100% count while the first pictures load (public/splash.js).
-         The CSS alone removes it after 15 seconds if the script never runs. -->
+         The CSS alone removes it after 9 seconds if the script never runs. -->
     <style>
-      #splash{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;gap:1.5rem;background:#2b1a08;color:#fbf1d9;font-family:Almarai,system-ui,sans-serif;transition:opacity .35s;animation:splash-out .3s 15s forwards}
+      #splash{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;gap:1.5rem;background:#2b1a08;color:#fbf1d9;font-family:Almarai,system-ui,sans-serif;transition:opacity .35s;animation:splash-out .3s 9s forwards}
       #splash.is-done{opacity:0;pointer-events:none}
       #splash img{width:9.45rem;height:9.45rem;border-radius:50%}
       .splash-bar{width:11rem;height:5px;border-radius:9px;background:rgb(251 241 217/.18);overflow:hidden}

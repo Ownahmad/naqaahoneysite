@@ -21,7 +21,7 @@ const PARTICLES = Array.from({ length: 12 }, (_, i) => {
 const ORDER = Object.keys(THEMES); // same order as the turntable
 const PHONE = '(max-width: 899px)';
 const backdropUrl = (id: string) => `/images/backdrops/${id}${window.matchMedia(PHONE).matches ? '-m' : '-1600'}.webp`;
-const warmed = new Set<string>([ORDER[0]]); // the first one is preloaded in index.html
+const warmed = new Set<string>();
 /** Fetch the next honeys' pictures ahead of time, so the scene is already there when the turntable reaches them. */
 function warm(id: string | null, ahead = 2) {
   const at = id ? ORDER.indexOf(id) : -1;
@@ -40,14 +40,6 @@ function SceneView({ scene }: { scene: Scene }) {
   const [loaded, setLoaded] = useState(false);
   const theme: HoneyTheme = (scene.id && THEMES[scene.id]) || BRAND_THEME;
   const style = { '--dir': scene.dir || 1, '--glow': theme.glow, '--deep': theme.deep } as CSSProperties;
-  // While the turntable spins through every honey, only the small preview shows: the full picture is fetched once a
-  // honey stays in front (or at once if it is already here), so the spin never clogs a slow line.
-  const [settled, setSettled] = useState(scene.key === 0 || (!!scene.id && warmed.has(scene.id)));
-  useEffect(() => {
-    if (settled) return;
-    const timer = window.setTimeout(() => { if (scene.id) warmed.add(scene.id); setSettled(true); }, 320);
-    return () => window.clearTimeout(timer);
-  }, [settled, scene.id]);
   const base = scene.id ? `/images/backdrops/${scene.id}` : '';
   return (
     <div className={`hb-scene ${scene.out ? 'is-out' : 'is-in'}${theme.image ? ' has-image' : ''}`} style={style}>
@@ -59,10 +51,10 @@ function SceneView({ scene }: { scene: Scene }) {
               <source media={PHONE} srcSet={BACKDROP_PREVIEW[scene.id!]?.m} />
               <img className="hb-bg hb-pv" src={BACKDROP_PREVIEW[scene.id!]?.d} alt="" />
             </picture>
-            {settled && <picture>
+            <picture>
               <source media={PHONE} srcSet={`${base}-m.webp`} />
               <img className="hb-bg hb-real" src={`${base}-1600.webp`} alt="" decoding="async" fetchPriority="high" ref={img => { if (img?.complete && img.naturalWidth) setLoaded(true); }} onLoad={() => setLoaded(true)} />
-            </picture>}
+            </picture>
           </div>
         : theme.photo && <div className="hb-layer hb-far" style={{ '--depth': 0.35 } as CSSProperties}><img className="hb-photo" src={theme.photo} alt="" decoding="async" /></div>}
       <div className="hb-particles" aria-hidden="true">
@@ -84,12 +76,11 @@ export function HoneyBackdrop() {
 
   // Follow the turntable; wait a beat so a fast swipe through several jars changes the scene once.
   useEffect(() => {
-    let timer = 0, warmTimer = 0;
+    let timer = 0;
     const onFront = (event: Event) => {
       const { id, dir } = (event as CustomEvent<FrontDetail>).detail;
+      warm(id);
       window.clearTimeout(timer);
-      window.clearTimeout(warmTimer);
-      warmTimer = window.setTimeout(() => warm(id), 700);
       timer = window.setTimeout(() => setScenes(list => {
         const current = list[list.length - 1];
         if (current && current.id === id && !current.out) return list;
@@ -97,7 +88,7 @@ export function HoneyBackdrop() {
       }), 140);
     };
     window.addEventListener('naqaa:front', onFront);
-    return () => { window.removeEventListener('naqaa:front', onFront); window.clearTimeout(timer); window.clearTimeout(warmTimer); };
+    return () => { window.removeEventListener('naqaa:front', onFront); window.clearTimeout(timer); };
   }, []);
 
   // Drop scenes once they have faded out.

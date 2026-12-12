@@ -77,19 +77,18 @@ export function ScrollBee() {
       }).catch(err => console.warn('Scroll bee unavailable', err));
     };
     const idle = (cb: () => void) => (typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(cb, { timeout: 2500 }) : setTimeout(cb, 600));
-    // The bee model is ~3 MB: wait until the jars have their sharp pictures, so it never slows the
-    // page itself down; after 15 s it starts anyway (no 3D jars on this page, or a very slow line).
+    // The bee model is ~3 MB: wait until the page has opened and the top of the page has its pictures, then start
+    // on the first scroll (when the bee is wanted) or after 5 s, whichever comes first.
     let started = false, timer: number | undefined;
-    const go = () => { if (started) return; started = true; window.removeEventListener('naqaa:jars-sharp', go); window.clearTimeout(timer); idle(begin); };
-    window.addEventListener('naqaa:jars-sharp', go, { once: true });
-    const onLoad = () => { if (!started) timer = window.setTimeout(go, 15000); };
+    const go = () => { if (started) return; started = true; window.removeEventListener('scroll', go); window.clearTimeout(timer); idle(begin); };
+    const onLoad = () => { window.addEventListener('scroll', go, { once: true, passive: true }); timer = window.setTimeout(go, 5000); };
     if (document.readyState === 'complete') onLoad();
     else window.addEventListener('load', onLoad, { once: true });
 
     return () => {
       cancelled = true;
       window.removeEventListener('load', onLoad);
-      window.removeEventListener('naqaa:jars-sharp', go);
+      window.removeEventListener('scroll', go);
       window.clearTimeout(timer);
       stop?.();
     };
