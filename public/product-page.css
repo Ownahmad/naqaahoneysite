@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap');
+@import url('/fonts/fonts.css');
 :root { color: #2d1b12; background: #fff7e8; font-family: 'Almarai', system-ui, sans-serif; }
 body { margin: 0; }
 header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem max(5vw, 1rem); background: #2d1b12; }
