@@ -491,7 +491,7 @@ export function productPages(): Plugin[] {
       if (!entry) throw new Error('The product-page script was not built.');
       const script = '/' + entry.fileName;
       // The 3D jar's own scripts, fetched with the page instead of after it.
-      const viewerFiles = Object.values(bundle).filter(file => file.type === 'chunk' && (file.name === 'jar3d' || file.name === 'three.module')).map(file => '/' + file.fileName);
+      const viewerFiles = Object.values(bundle).filter(file => file.type === 'chunk' && ['jar3d', 'jar-geometry', 'three.module'].includes(file.name)).map(file => '/' + file.fileName);
       const models: Record<string, ModelEntry> = JSON.parse(await readFile(resolve(import.meta.dirname, 'public/models/models.json'), 'utf8'));
       await Promise.all(products.map(async product => {
         const directory = resolve(dir, 'products', product.id);
@@ -523,7 +523,7 @@ export function productPages(): Plugin[] {
       // What the 3D turntable needs, in order; public/splash.js starts fetching it on the home page only.
       const chunk = (name: string) => Object.values(bundle).filter(file => file.type === 'chunk' && file.name === name).map(file => '/' + file.fileName);
       const lite = (await readdir(resolve(dir, 'models/lite'))).filter(file => products.some(product => product.category === 'honey' && file.replace(/-(wrap|top)\.webp$/, '') === product.id)).sort((a, b) => Number(b.startsWith('sidr')) - Number(a.startsWith('sidr')));
-      const warm = [...chunk('honey-carousel3d'), ...chunk('three.module'), '/models/models.json', ...lite.map(file => `/models/lite/${file}`)];
+      const warm = [...chunk('honey-carousel3d'), ...chunk('jar-geometry'), ...chunk('three.module'), '/models/models.json', ...lite.map(file => `/models/lite/${file}`)];
       if (warm.length < 10) throw new Error('The turntable files were not found for the opening screen.');
       // Unknown addresses get the app (which shows its own 'page not found') with a real 404 status.
       await writeFile(resolve(dir, '404.html'), home, 'utf8');

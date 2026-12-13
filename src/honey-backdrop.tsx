@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BRAND_THEME, type HoneyTheme, THEMES, particleArt } from './honey-backdrop-art';
 import { BACKDROP_PREVIEW } from './honey-backdrop-preview';
 import './honey-backdrop.css';
@@ -20,10 +20,17 @@ const PARTICLES = Array.from({ length: 12 }, (_, i) => {
 
 const ORDER = Object.keys(THEMES); // same order as the turntable
 const PHONE = '(max-width: 899px)';
-const backdropUrl = (id: string) => `/images/backdrops/${id}${window.matchMedia(PHONE).matches ? '-m' : '-1600'}.webp`;
+const mobile = window.matchMedia(PHONE);
+function watchSize(update: () => void) {
+  mobile.addEventListener('change', update);
+  return () => mobile.removeEventListener('change', update);
+}
+// Keep this URL identical to the actual picture source and the preload in index.html.
+const backdropUrl = (id: string) => `/images/backdrops/${id}${window.matchMedia(PHONE).matches ? '-m.webp' : '-1600.webp'}`;
 const warmed = new Set<string>();
 /** Fetch the next honeys' pictures ahead of time, so the scene is already there when the turntable reaches them. */
-function warm(id: string | null, ahead = 2) {
+function warm(id: string | null, ahead = 1) {
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
   const at = id ? ORDER.indexOf(id) : -1;
   if (at < 0) return;
   for (let step = 1; step <= ahead; step++) {
@@ -32,12 +39,14 @@ function warm(id: string | null, ahead = 2) {
     warmed.add(next);
     const img = new Image();
     img.decoding = 'async';
+    img.fetchPriority = 'low';
     img.src = backdropUrl(next);
   }
 }
 
 function SceneView({ scene }: { scene: Scene }) {
   const [loaded, setLoaded] = useState(false);
+  const phone = useSyncExternalStore(watchSize, () => mobile.matches);
   const theme: HoneyTheme = (scene.id && THEMES[scene.id]) || BRAND_THEME;
   const style = { '--dir': scene.dir || 1, '--glow': theme.glow, '--deep': theme.deep } as CSSProperties;
   const base = scene.id ? `/images/backdrops/${scene.id}` : '';
@@ -47,23 +56,20 @@ function SceneView({ scene }: { scene: Scene }) {
       {theme.image
         ? <div className={`hb-layer hb-scene-photo${loaded ? ' is-loaded' : ''}`} style={{ '--depth': 0.6 } as CSSProperties}>
             {/* a tiny blurred copy shows at once; the real picture fades in over it when it has arrived */}
-            <picture aria-hidden="true">
-              <source media={PHONE} srcSet={BACKDROP_PREVIEW[scene.id!]?.m} />
-              <img className="hb-bg hb-pv" src={BACKDROP_PREVIEW[scene.id!]?.d} alt="" />
-            </picture>
+            {!phone && <img className="hb-bg hb-pv" aria-hidden="true" src={BACKDROP_PREVIEW[scene.id!]?.d} alt="" />}
             <picture>
               <source media={PHONE} srcSet={`${base}-m.webp`} />
               <img className="hb-bg hb-real" src={`${base}-1600.webp`} alt="" decoding="async" fetchPriority="high" ref={img => { if (img?.complete && img.naturalWidth) setLoaded(true); }} onLoad={() => setLoaded(true)} />
             </picture>
           </div>
         : theme.photo && <div className="hb-layer hb-far" style={{ '--depth': 0.35 } as CSSProperties}><img className="hb-photo" src={theme.photo} alt="" decoding="async" /></div>}
-      <div className="hb-particles" aria-hidden="true">
+      {!phone && <div className="hb-particles" aria-hidden="true">
         {PARTICLES.map((p, i) => (
           <span key={i} className="hb-p" style={{ left: `${p.left}%`, width: p.size, height: p.size, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s`, '--dx': `${p.drift}px`, '--rot': `${p.spin}deg` } as CSSProperties}>
             <svg viewBox="0 0 20 20" dangerouslySetInnerHTML={{ __html: particleArt(theme.particle, theme.pcol[i % theme.pcol.length]) }} />
           </span>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -79,17 +85,23 @@ export function HoneyBackdrop() {
     let timer = 0;
     const onFront = (event: Event) => {
       const { id, dir } = (event as CustomEvent<FrontDetail>).detail;
-      warm(id);
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setScenes(list => {
         const current = list[list.length - 1];
         if (current && current.id === id && !current.out) return list;
         return [...list.filter(s => !s.out).map(s => ({ ...s, out: true, dir: dir || 1 })), { id, key: keyRef.current++, dir: dir || 1, out: false }];
-      }), 140);
+      }), mobile.matches ? 380 : 220);
     };
     window.addEventListener('naqaa:front', onFront);
     return () => { window.removeEventListener('naqaa:front', onFront); window.clearTimeout(timer); };
   }, []);
+
+  // Wait for a settled scene before prefetching. The opening spin passes several labels per second.
+  useEffect(() => {
+    const current = scenes[scenes.length - 1];
+    const id = window.setTimeout(() => warm(current.id), 350);
+    return () => window.clearTimeout(id);
+  }, [scenes]);
 
   // Drop scenes once they have faded out.
   useEffect(() => {

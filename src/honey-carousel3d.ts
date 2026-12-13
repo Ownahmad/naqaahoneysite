@@ -1,12 +1,10 @@
-// The home page's 3D opening: the shop's real jars (the same photo-wrapped lathe models as the product pages) stand
-// on a turntable. On entry the front jar fills with honey from the bottom up and its lid drops on, then the turntable
-// spins once through every honey, its name large behind it, and slows to a stop. After that it moves one jar every two
-// seconds; the visitor can swipe it either way. three.js and the textures load only after the page has painted.
+// Real, photo-wrapped jars on the shop's wooden turntable.
 import {
-  BufferAttribute, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, LatheGeometry, LinearMipmapLinearFilter, Mesh,
-  MeshBasicMaterial, NoToneMapping, PerspectiveCamera, Plane, PlaneGeometry, RepeatWrapping, Scene, SRGBColorSpace,
-  Texture, TextureLoader, Vector2, Vector3, WebGLRenderer,
+  CanvasTexture, CircleGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, NoToneMapping,
+  PerspectiveCamera, PlaneGeometry, Raycaster, RepeatWrapping, Scene, SRGBColorSpace, Texture,
+  TextureLoader, Vector2, Vector3, WebGLRenderer,
 } from 'three';
+import { jarSurface, modestDevice, renderQuality, saveData } from './jar-geometry';
 
 type Model = { height: number; radius: number; profile: [number, number][]; top?: boolean };
 export type CarouselItem = { id: string; scale: number };
@@ -79,107 +77,69 @@ function barkTexture() {
   return texture;
 }
 
-/** One jar, 2 units tall, standing on y = 0. Returns the parts the opening animates. */
-function buildJar(model: Model, wrap: Texture, top: Texture | null, anisotropy: number, clip: Plane[]) {
-  wrap.colorSpace = SRGBColorSpace;
-  wrap.wrapS = RepeatWrapping;
-  wrap.anisotropy = anisotropy;
-  wrap.minFilter = LinearMipmapLinearFilter;
-  const scale = 2 / model.height;
-  // The models carry ~600 outline points; ~200 keep the silhouette smooth at full screen size.
-  const step = Math.max(1, Math.floor(model.profile.length / 200));
-  const outline = model.profile.filter((_, i) => i % step === 0 || i === model.profile.length - 1);
-  const points = outline.map(([r, y]) => new Vector2(Math.max(0.002, r * scale), y * scale));
-  const lathe = new LatheGeometry(points, 160);
+function buildJar(model: Model, wrap: Texture, top: Texture | null, anisotropy: number) {
+  const { lathe, overlay, widest, topRadius } = jarSurface(model, !!top, false);
   const group = new Group();
-  const tinted: MeshBasicMaterial[] = [];
-
-  const bodyMaterial = new MeshBasicMaterial({ map: wrap, side: DoubleSide, clippingPlanes: clip });
-  tinted.push(bodyMaterial);
-  group.add(new Mesh(lathe, bodyMaterial));
-
-  // The empty glass the honey fills: a faint pale shell of the same outline.
-  const glass = new Mesh(lathe, new MeshBasicMaterial({ color: 0xfff3dc, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide }));
-  group.add(glass);
-
-  const widest = model.radius * scale;
-  const topRadius = points[points.length - 1].x;
-  const lidGroup = new Group();
-  if (top) {
+  const body = new Mesh(lathe, new MeshBasicMaterial({ map: wrap }));
+  const tinted = [body.material];
+  group.add(body);
+  if (top && overlay) {
     top.colorSpace = SRGBColorSpace;
-    const overlay = lathe.clone();
-    const position = overlay.getAttribute('position'), normal = overlay.getAttribute('normal');
-    const uv = new Float32Array(position.count * 2), colour = new Float32Array(position.count * 4);
-    for (let i = 0; i < position.count; i++) {
-      uv[i * 2] = 0.5 + position.getX(i) / (2 * widest);
-      uv[i * 2 + 1] = 0.5 - position.getZ(i) / (2 * widest);
-      const nearTop = position.getY(i) > 1.9 && Math.hypot(position.getX(i), position.getZ(i)) < topRadius * 1.5;
-      const up = nearTop ? 1 : clamp01((normal.getY(i) - 0.35) / 0.4);
-      colour.set([1, 1, 1, up * up * (3 - 2 * up)], i * 4);
-    }
-    overlay.setAttribute('uv', new BufferAttribute(uv, 2));
-    overlay.setAttribute('color', new BufferAttribute(colour, 4));
-    const coverMaterial = new MeshBasicMaterial({ map: top, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, clippingPlanes: clip });
-    tinted.push(coverMaterial);
-    const cover = new Mesh(overlay, coverMaterial);
-    cover.renderOrder = 1;
+    const cover = new Mesh(overlay, new MeshBasicMaterial({
+      map: top, vertexColors: true, transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    }));
+    tinted.push(cover.material);
     group.add(cover);
   }
-  const fraction = Math.min(1, topRadius / widest);
-  const lidGeometry = new CircleGeometry(topRadius, 128);
+  const lidGeometry = new CircleGeometry(topRadius, 64);
   if (top) {
-    const lidUv = lidGeometry.getAttribute('uv');
-    for (let i = 0; i < lidUv.count; i++) lidUv.setXY(i, 0.5 + (lidUv.getX(i) - 0.5) * fraction, 0.5 + (lidUv.getY(i) - 0.5) * fraction);
+    const fraction = Math.min(1, topRadius / widest);
+    const uv = lidGeometry.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * fraction, 0.5 + (uv.getY(i) - 0.5) * fraction);
   }
-  const lidMaterial = new MeshBasicMaterial(top ? { map: top } : { color: new Color('#f3efe7') });
-  tinted.push(lidMaterial);
-  const lid = new Mesh(lidGeometry, lidMaterial);
+  const lid = new Mesh(lidGeometry, new MeshBasicMaterial(top ? { map: top } : { color: 0xf3efe7 }));
   lid.rotation.x = -Math.PI / 2;
   lid.position.y = 2 - 0.001;
-  lidGroup.add(lid);
-  group.add(lidGroup);
+  tinted.push(lid.material);
+  group.add(lid);
 
-  /** Swap the light first pictures for the sharp ones, in place. */
-  const sharpen = (sharpWrap: Texture, sharpTop: Texture | null) => {
-    sharpWrap.colorSpace = SRGBColorSpace;
-    sharpWrap.wrapS = RepeatWrapping;
-    sharpWrap.anisotropy = anisotropy;
-    sharpWrap.minFilter = LinearMipmapLinearFilter;
-    if (sharpTop) sharpTop.colorSpace = SRGBColorSpace;
-    tinted.forEach(material => {
-      const sharp = material.map === wrap ? sharpWrap : material.map && material.map === top ? sharpTop : null;
-      if (!sharp) return;
-      material.map = sharp;
-    });
-    wrap.dispose();
-    if (sharpTop) top?.dispose();
+  // The lid is tiny at this angle. Upgrade only the label and keep the small original for eviction.
+  const label = (texture: Texture = wrap) => {
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = RepeatWrapping;
+    texture.anisotropy = anisotropy;
+    body.material.map = texture;
   };
-
-  return { group, glass, lidGroup, tinted, widest, sharpen };
+  label();
+  return { group, tinted, widest, label, wrap, hits: [body, lid] };
 }
 
-export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], onFront: (index: number) => void): Promise<Carousel | null> {
-  let renderer: WebGLRenderer;
+export async function mountCarousel(
+  stage: HTMLElement, items: CarouselItem[], onFront: (index: number) => void, onSelect: (index: number) => void,
+): Promise<Carousel | null> {
+  const models: Record<string, Model> = await fetch('/models/models.json').then(response => response.json());
+  if (!stage.isConnected) return null;
   const canvas = document.createElement('canvas');
   canvas.className = 'hc-canvas';
   canvas.setAttribute('aria-hidden', 'true');
+  let renderer: WebGLRenderer;
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
     return null;
   }
-  // Desktop renders above the screen's own resolution so the photo labels stay sharp when the jars turn. Phones
-  // already have dense screens: there 2x is sharp and much lighter (3x x 1.5 made the phone redraw ~4x the pixels).
-  const phone = matchMedia('(max-width: 899px), (pointer: coarse)').matches;
-  renderer.setPixelRatio(phone ? Math.min(devicePixelRatio, 2) : Math.min(Math.max(devicePixelRatio, 1) * 1.5, 3));
+  const quality = renderQuality(renderer, 1.5);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NoToneMapping;
-  renderer.localClippingEnabled = true;
-
-  const models: Record<string, Model> = await fetch('/models/models.json').then(response => response.json());
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const loader = new TextureLoader();
-  const load = (url: string) => new Promise<Texture | null>(resolve => loader.load(url, resolve, undefined, () => resolve(null)));
-  const anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const load = (url: string) => loader.loadAsync(url).catch(() => null);
+  // Fetch concurrently, build one at a time below so input can run between meshes.
+  const pictures = items.map(({ id }) => Promise.all([
+    load(`/models/lite/${id}-wrap.webp`), models[id]?.top ? load(`/models/lite/${id}-top.webp`) : null,
+  ]));
 
   const scene = new Scene();
   const ring = new Group();
@@ -197,54 +157,48 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
   );
   table.position.y = -tableHeight / 2;
   ring.add(table);
-  // The front jar fills from the bottom: a clipping plane that rises through it.
-  const fillPlane = new Plane(new Vector3(0, -1, 0), 0);
+  const jars: ReturnType<typeof buildJar>[] = [];
+  const hd = new Map<number, Texture>();
+  const pending = new Set<number>();
+  let gone = false;
+  const dispose = () => {
+    gone = true;
+    const maps = new Set<Texture>([shadow, ...hd.values(), ...jars.map(jar => jar.wrap)]);
+    scene.traverse(obj => {
+      if (!(obj instanceof Mesh)) return;
+      obj.geometry.dispose();
+      const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const material of materials) {
+        if (material.map) maps.add(material.map);
+        material.dispose();
+      }
+    });
+    maps.forEach(texture => texture.dispose());
+    renderer.dispose();
+    canvas.remove();
+  };
 
-  type Slot = { holder: Group; tinted: MeshBasicMaterial[]; glass?: Mesh; lidGroup?: Group; sharpen?: (wrap: Texture, top: Texture | null) => void };
-  const slots: Slot[] = items.map((_, index) => {
+  for (let index = 0; index < count; index++) {
+    const [wrap, top] = await pictures[index];
+    const item = items[index], model = models[item.id];
+    if (!wrap || !model || !stage.isConnected) { dispose(); return null; }
+    const jar = buildJar(model, wrap, top, anisotropy);
     const holder = new Group();
     const angle = index * stepAngle;
     holder.position.set(Math.sin(angle) * radius, 0, Math.cos(angle) * radius);
     holder.rotation.y = angle;
-    ring.add(holder);
-    return { holder, tinted: [] };
-  });
-
-  // Draw only when something moved or arrived, so the phone rests between turns.
-  let dirty = true;
-  const addJar = async (index: number, clip: Plane[]) => {
-    const item = items[index], model = models[item.id];
-    if (!model) return;
-    const [wrap, top] = await Promise.all([load(`/models/lite/${item.id}-wrap.webp`), model.top ? load(`/models/lite/${item.id}-top.webp`) : Promise.resolve(null)]);
-    if (!wrap) return;
-    const jar = buildJar(model, wrap, top, anisotropy, clip);
     jar.group.scale.setScalar(item.scale);
     const floor = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false }));
-    floor.scale.set(jar.widest * 3 * item.scale, jar.widest * 3 * item.scale, 1);
+    floor.scale.setScalar(jar.widest * 3 * item.scale);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.002;
-    slots[index].holder.add(floor, jar.group);
-    Object.assign(slots[index], { tinted: jar.tinted, glass: jar.glass, lidGroup: jar.lidGroup, sharpen: jar.sharpen });
-    dirty = true;
-  };
-  // The jars open with light pictures (~20 KB each) so the whole turntable shows at once; the sharp ones replace them
-  // afterwards, one jar at a time in the order they come to the front.
-  let gone = false;
-  const sharpenJar = async (index: number) => {
-    const id = items[index].id;
-    const [wrap, top] = await Promise.all([load(`/models/hd/${id}-wrap.webp`), models[id]?.top ? load(`/models/hd/${id}-top.webp`) : Promise.resolve(null)]);
-    if (gone || !wrap) return;
-    // sharpen() sets the colour space, so it must come before the upload: uploaded first, the colours turn pale.
-    slots[index].sharpen?.(wrap, top);
+    holder.add(floor, jar.group);
+    ring.add(holder);
+    jars.push(jar);
     renderer.initTexture(wrap);
     if (top) renderer.initTexture(top);
-    dirty = true;
-  };
-
-  // All jars load at once (the front one is awaited so something shows), so the opening spin can start as soon as possible.
-  const front = addJar(0, [fillPlane]);
-  const rest = Promise.all([front, ...items.slice(1).map((_, i) => addJar(i + 1, []))]);
-  await front;
+    if (index % 2 === 1) await new Promise(resolve => window.setTimeout(resolve, 0));
+  }
 
   const camera = new PerspectiveCamera(30, 1, 0.1, 60);
   const look = new Vector3(0, 0.9, radius - 0.2);
@@ -269,136 +223,181 @@ export async function mountCarousel(stage: HTMLElement, items: CarouselItem[], o
   };
   stage.appendChild(canvas);
   fit();
-  // The opening screen (public/splash.js) waits for all the jars; the opening spin waits for the screen to go.
-  const splashGone = document.querySelector('#splash:not(.is-done)') /* fading out counts as gone: its event has already fired */
-    ? new Promise<void>(resolve => { window.addEventListener('naqaa:splash-done', () => resolve(), { once: true }); window.setTimeout(resolve, 60000); })
-    : Promise.resolve();
-  // The screen goes when every jar is there, so the spin starts at once. (Only if the screen gave up waiting on a very
-  // slow line can jars be missing: then skip the spin after a while rather than leave the jar standing still.)
-  const opening = splashGone.then(() => Promise.race([rest.then(() => true), new Promise<boolean>(resolve => window.setTimeout(() => resolve(false), 6000))]));
-  void opening.then(() => rest).then(() => new Promise(resolve => window.setTimeout(resolve, 3000))).then(async () => { // after the spin, so it stays smooth
-    for (let index = 0; index < count && !gone; index++) await sharpenJar(index);
-    window.dispatchEvent(new Event('naqaa:jars-sharp'));
-  });
-  void rest.then(() => {
-    // Draw every jar once behind the opening screen: all pictures and shapes are on the graphics chip before the spin.
-    if (!gone) {
-      slots.forEach(slot => { slot.holder.visible = true; slot.tinted.forEach(material => { if (material.map) renderer.initTexture(material.map); }); });
-      renderer.render(scene, camera);
-      dirty = true;
-    }
-    window.dispatchEvent(new Event('naqaa:jar-ready'));
-  });
-  const resize = new ResizeObserver(() => { fit(); dirty = true; });
-  resize.observe(stage);
-
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Timeline: a quick fill (0.45 s) and lid (0.25 s), then one fast turn of the whole turntable (2.6 s), then idle steps.
-  const FILL = 450, LID = 260, SPIN = 2600;
-  // After the opening spin the turntable moves on one honey every 2 s (0.9 s turning, then a short pause).
-  const IDLE_STEP = 2000;
-  // The old opening (the front jar filling up, then its lid dropping on) is off: the owner wants the spin at once.
-  const FILL_INTRO = false;
-  let start = performance.now();
-  let phase: 'fill' | 'spin' | 'idle' = still ? 'idle' : 'fill';
-  let rotation = 0, from = 0, to = 0, moveStart = 0, moveLength = 900;
-  let lastFront = -1, nextIdle = 0;
-  const glassOf = slots[0].glass?.material as MeshBasicMaterial | undefined;
-  if (still) { fillPlane.constant = 10; slots[0].lidGroup?.position.set(0, 0, 0); }
-
-  const goTo = (target: number, length: number) => { from = rotation; to = target; moveStart = performance.now(); moveLength = length; };
-  const next = (direction: number) => {
-    if (phase !== 'idle') return;
-    const target = Math.round(to / stepAngle) * stepAngle - direction * stepAngle;
-    goTo(target, 750);
-    nextIdle = performance.now() + 3500;
-  };
-
-  // Swipe the turntable.
-  let dragX: number | null = null, dragged = false;
-  // Any touch holds the turntable still for a while, so the jar under the finger stays the one that opens.
-  const down = (event: PointerEvent) => { dragX = event.clientX; dragged = false; nextIdle = performance.now() + 6000; };
-  const move = (event: PointerEvent) => {
-    if (dragX === null) return;
-    const dx = event.clientX - dragX;
-    if (Math.abs(dx) > 40) { next(dx > 0 ? -1 : 1); dragX = event.clientX; dragged = true; }
-  };
-  const up = () => { dragX = null; };
-  canvas.addEventListener('pointerdown', down);
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
-  canvas.addEventListener('click', event => { if (dragged) event.stopImmediatePropagation(); }, true);
-
-  let visible = true;
-  const io = new IntersectionObserver(entries => { visible = entries.some(entry => entry.isIntersecting); });
-  io.observe(stage);
   const behind = new Color();
+  const indexAt = (angle: number) => ((Math.round(-angle / stepAngle) % count) + count) % count;
+  let rotation = 0, target = 0, from = 0, started = 0, duration = 0;
+  let frame = 0, idle = 0, upgrade = 0, front = 0;
+  let visible = true, opening = false, ready = false, announced = false;
+  let pointer: number | null = null, startX = 0, dragged = false;
 
-  renderer.setAnimationLoop(now => {
-    if (!visible || document.hidden) { start += 16; return; }
-    const t = now - start;
-    if (phase === 'fill' && !FILL_INTRO) {
-      // The turntable starts turning the moment it appears: the jar is shown full with its lid on.
-      fillPlane.constant = 10;
-      if (glassOf) glassOf.opacity = 0;
-      slots[0].lidGroup?.position.set(0, 0, 0);
-      slots[0].lidGroup?.scale.setScalar(1);
-      phase = 'spin';
-      void opening.then(loaded => { if (loaded) goTo(-Math.PI * 2, SPIN); else { phase = 'idle'; nextIdle = performance.now() + IDLE_STEP; } });
+  function draw(now: number) {
+    frame = 0;
+    if (gone || !visible || document.hidden) return;
+    if (duration) {
+      // Let the browser lay out the catalog behind the fading splash before timing the opening lap.
+      if (!started) started = now;
+      const progress = clamp01((now - started) / duration);
+      rotation = from + (target - from) * (opening ? easeInOut(progress) : easeOut(progress));
+      if (progress === 1) {
+        duration = 0;
+        if (opening) rotation = target = 0;
+        opening = false;
+        settled();
+      }
+      quality(now);
     }
-    if (phase === 'fill') {
-      const fill = easeInOut(clamp01(t / FILL));
-      fillPlane.constant = fill * 2.02;
-      if (glassOf) glassOf.opacity = 0.16 * (1 - clamp01((t - FILL) / 300)) * clamp01(t / 150);
-      const drop = easeOut(clamp01((t - FILL + 120) / LID));
-      slots[0].lidGroup?.position.set(0, (1 - drop) * 0.7, 0);
-      slots[0].lidGroup?.scale.setScalar(t > FILL - 120 ? 1 : 0.001);
-      if (t > FILL + LID + 40) {
-        phase = 'spin';
-        void opening.then(loaded => { if (loaded) goTo(-Math.PI * 2, SPIN); else { phase = 'idle'; nextIdle = performance.now() + IDLE_STEP; } });
+    ring.rotation.y = rotation;
+    jars.forEach((jar, index) => {
+      const facing = Math.cos(index * stepAngle + rotation);
+      const holder = jar.group.parent!;
+      holder.visible = facing > -0.75;
+      if (!holder.visible) return;
+      behind.setScalar(0.32 + 0.68 * Math.pow((facing + 1) / 2, 1.6));
+      jar.tinted.forEach(material => material.color.copy(behind));
+    });
+    const index = indexAt(rotation);
+    if (front !== index) { front = index; onFront(index); }
+    renderer.render(scene, camera);
+    if (duration) requestDraw();
+  }
+  function requestDraw() {
+    if (!gone && visible && !document.hidden && !frame) frame = requestAnimationFrame(draw);
+  }
+
+  // Bound GPU memory even after a full lap. Keep the front and a couple of recent labels.
+  async function sharpen() {
+    const index = indexAt(rotation);
+    const cached = hd.get(index);
+    if (cached) { hd.delete(index); hd.set(index, cached); }
+    else if (!saveData && !pending.has(index)) {
+      pending.add(index);
+      const wrap = await load(`/models/hd/${items[index].id}-wrap.webp`);
+      pending.delete(index);
+      if (gone || !visible || document.hidden || indexAt(rotation) !== index) { wrap?.dispose(); return; }
+      if (wrap) {
+        jars[index].label(wrap);
+        hd.set(index, wrap);
+        if (hd.size > (modestDevice ? 2 : 3)) {
+          const first = hd.keys().next().value!;
+          jars[first].label();
+          hd.get(first)!.dispose();
+          hd.delete(first);
+        }
+        requestDraw();
       }
     }
-    if (moveLength && (phase === 'spin' || phase === 'idle')) {
-      const k = clamp01((now - moveStart) / moveLength);
-      rotation = from + (to - from) * (phase === 'spin' ? easeInOut(k) : easeOut(k));
-      if (phase === 'spin' && k >= 1 && to !== 0) { phase = 'idle'; rotation = to = from = 0; nextIdle = now + IDLE_STEP; }
+    if (!announced) {
+      announced = true;
+      window.dispatchEvent(new Event('naqaa:jars-sharp'));
     }
-    if (phase === 'idle' && !still && now > nextIdle) {
-      // only turn to a jar whose pictures have arrived (on a slow phone the later ones may still be loading)
-      const target = Math.round(to / stepAngle) * stepAngle - stepAngle;
-      const index = ((Math.round(-target / stepAngle) % count) + count) % count;
-      if (slots[index].tinted.length) goTo(target, 900);
-      nextIdle = now + IDLE_STEP;
-    }
-    if (phase === 'idle' && !dirty && rotation === ring.rotation.y) return;
-    dirty = phase !== 'idle';
-    ring.rotation.y = rotation;
-    // Jars turned away from the camera dim, as if further from the shop light.
-    slots.forEach((slot, index) => {
-      const facing = Math.cos(index * stepAngle + rotation);
-      behind.setScalar(0.32 + 0.68 * Math.pow((facing + 1) / 2, 1.6));
-      slot.tinted.forEach(material => material.color.copy(behind));
-      slot.holder.visible = facing > -0.75;
-    });
-    const front = ((Math.round(-rotation / stepAngle) % count) + count) % count;
-    if (front !== lastFront) { lastFront = front; onFront(front); }
-    renderer.render(scene, camera);
-  });
-  stage.classList.add('is-3d');
+  }
 
+  // No continuous rendering between turns, below the fold, or in a background tab.
+  function clearTimers() {
+    window.clearTimeout(idle);
+    window.clearTimeout(upgrade);
+  }
+  function settled(delay = 2900) {
+    clearTimers();
+    if (!ready || gone || !visible || document.hidden || pointer !== null) return;
+    upgrade = window.setTimeout(sharpen, 110);
+    if (!still) idle = window.setTimeout(() => goTo(target - stepAngle, 820), delay);
+  }
+  function goTo(angle: number, ms: number, intro = false) {
+    clearTimers();
+    opening = intro;
+    from = rotation;
+    target = angle;
+    duration = still ? 0 : ms;
+    if (!duration) { rotation = target; settled(); }
+    started = intro ? 0 : performance.now();
+    requestDraw();
+  }
+  function begin() {
+    if (gone || ready) return;
+    ready = true;
+    if (!still && visible && !document.hidden && pointer === null) goTo(-Math.PI * 2, 2600, true);
+    else settled();
+  }
+  const next = (direction: number) => {
+    const base = opening ? Math.round(rotation / stepAngle) * stepAngle : target;
+    goTo(base - direction * stepAngle, 520);
+  };
+
+  // Freeze the actual visible pose on touch. Pick the mesh under the finger, even during the intro.
+  const down = (event: PointerEvent) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    pointer = event.pointerId;
+    startX = event.clientX;
+    dragged = opening = false;
+    duration = 0;
+    target = Math.round(rotation / stepAngle) * stepAngle;
+    clearTimers();
+    canvas.setPointerCapture(pointer);
+  };
+  const move = (event: PointerEvent) => {
+    if (pointer !== event.pointerId) return;
+    const dx = event.clientX - startX;
+    if (Math.abs(dx) > 9) dragged = true;
+    if (Math.abs(dx) > Math.max(44, canvas.clientWidth * 0.19)) {
+      next(dx > 0 ? -1 : 1);
+      startX = event.clientX;
+    }
+  };
+  const up = (event: PointerEvent) => {
+    if (pointer !== event.pointerId) return;
+    pointer = null;
+    if (!dragged && event.type === 'pointerup') {
+      const box = canvas.getBoundingClientRect();
+      const ray = new Raycaster();
+      ray.setFromCamera(new Vector2(2 * (event.clientX - box.left) / box.width - 1, 1 - 2 * (event.clientY - box.top) / box.height), camera);
+      const hit = ray.intersectObjects(jars.flatMap(jar => jar.group.parent!.visible ? jar.hits : []), false)[0];
+      if (hit) {
+        const index = jars.findIndex(jar => jar.group === hit.object.parent);
+        if (index !== -1) onSelect(index);
+      }
+    }
+    if (!duration && target !== rotation) goTo(target, 280);
+    else if (!duration) settled(5000);
+  };
+  canvas.addEventListener('pointerdown', down);
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('lostpointercapture', up);
+  const visibility = () => {
+    clearTimers();
+    if (!visible || document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      return;
+    }
+    requestDraw();
+    if (!duration) settled();
+  };
+  const io = new IntersectionObserver(entries => {
+    visible = entries.some(entry => entry.isIntersecting);
+    visibility();
+  });
+  io.observe(stage);
+  document.addEventListener('visibilitychange', visibility);
+  const resize = new ResizeObserver(() => { fit(); requestDraw(); });
+  resize.observe(stage);
+  draw(performance.now());
+  stage.classList.add('is-3d');
+  if (document.querySelector('#splash:not(.is-done)')) window.addEventListener('naqaa:splash-done', begin, { once: true });
+  else begin();
+  window.dispatchEvent(new Event('naqaa:jar-ready'));
   return {
-    next,
-    // the jar facing the reader right now (where the turntable is heading if it is mid-turn)
-    front: () => ((Math.round(-to / stepAngle) % count) + count) % count,
+    next, front: () => front,
     destroy: () => {
-      gone = true;
-      renderer.setAnimationLoop(null);
+      clearTimers();
+      cancelAnimationFrame(frame);
       resize.disconnect();
       io.disconnect();
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      renderer.dispose();
-      canvas.remove();
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('naqaa:splash-done', begin);
+      dispose();
     },
   };
 }

@@ -35,7 +35,7 @@ export function HoneyStage() {
     // Start after the first paint so the title and the offer never wait for three.js.
     const id = window.setTimeout(() => {
       import('./honey-carousel3d')
-        .then(({ mountCarousel }) => mountCarousel(element, ITEMS, index => setFront(index)))
+        .then(({ mountCarousel }) => mountCarousel(element, ITEMS, setFront, index => showProduct(ITEMS[index].id)))
         .then(result => { if (cancelled) result?.destroy(); else if (result) carousel.current = result; else setFlat(true); })
         .catch(() => { if (!cancelled) setFlat(true); });
     }, 60);
@@ -63,7 +63,7 @@ export function HoneyStage() {
   return (
     <div className="honey-stage">
       <span key={shortName} className="hst-word" aria-hidden="true">{shortName}</span>
-      <div ref={stage} className="hst-canvas" onClick={open}>
+      <div ref={stage} className="hst-canvas">
         <img className="hst-poster" src="/images/sidr-poster.webp" alt="" aria-hidden="true" />
       </div>
       {/* Arrows sit left and right as they point: the left one brings the jar on the left to the front. */}
@@ -71,7 +71,7 @@ export function HoneyStage() {
         <button type="button" className="hst-arrow focus-ring" aria-label={t(text('السابق', 'Previous'))} onClick={() => carousel.current?.next(-1)}><Chevron d="M15 5l-7 7 7 7" /></button>
         <a href={productPath(item.id)} className="hst-name focus-ring" onClick={event => { event.preventDefault(); open(); }}>
           <strong>{name}</strong>
-          <small>{money(item.price)}</small>
+          <small>{money(item.price)} {t(text('للكيلو', 'per kg'))}</small>
         </a>
         <button type="button" className="hst-arrow focus-ring" aria-label={t(text('التالي', 'Next'))} onClick={() => carousel.current?.next(1)}><Chevron d="M9 5l7 7-7 7" /></button>
       </div>

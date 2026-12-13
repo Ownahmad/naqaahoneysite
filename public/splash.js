@@ -1,5 +1,5 @@
 // Counts the home page's opening screen (#splash in index.html) from 0 to 100%.
-// It follows what is really loading: the app, the fonts, every 3D jar and the first honeys' backdrops. Only when all of it
+// It follows what is really loading: the app, the fonts, every 3D jar and the first backdrop. Only when all of it
 // is there does it reach 100%, go away and let the turntable spin (the owner wants all the waiting behind this count).
 (function () {
   var splash = document.getElementById('splash');
@@ -12,12 +12,11 @@
   var root = document.documentElement, seen = true;
   try { seen = !!sessionStorage.getItem('naqaa-opened'); sessionStorage.setItem('naqaa-opened', '1'); } catch (error) { /* shown at once */ }
   if (!seen && !location.hash) root.classList.add('is-opening');
-  var MIN = 600, MAX = 30000; // ms: on a line so slow that this passes, open with what has arrived
-  var start = performance.now(), last = start, moved = start, shown = 0, loaded = 0, waiting = {}, scenes = [];
+  var MIN = 600, MAX = 7000;
+  var start = performance.now(), last = start, moved = start, shown = 0, loaded = 0, waiting = {};
   function part(name, weight) { waiting[name] = weight; }
   function done(name) { if (waiting[name]) { loaded += waiting[name]; delete waiting[name]; moved = performance.now(); } }
   var files = (splash.getAttribute('data-warm') || '').split(' ').filter(Boolean);
-  var honeys = files.map(function (url) { return (/lite\/(.+)-wrap\.webp$/.exec(url) || [])[1]; }).filter(Boolean);
   part('app', 20); part('fonts', 5); part('jar', 10);
   // Start on the 3D turntable's files now instead of after the app has run (the list is filled in by the build).
   files.forEach(function (url) {
@@ -31,27 +30,25 @@
     link.href = url;
     document.head.appendChild(link);
   });
-  // The backdrops of the first honeys count too; the others load right after, well before their jar comes to the front
-  // (the turntable shows a new honey every 2 s). Same files as src/honey-backdrop.tsx.
-  var size = window.matchMedia('(max-width: 899px)').matches ? '-m' : '-1600', FIRST = ['sidr', 'jarjeer', 'marar', 'black-seed'];
-  function scene(id, then) {
-    var img = new Image();
-    if (id !== 'sidr') img.fetchPriority = 'low';
-    img.onload = img.onerror = then;
-    img.src = '/images/backdrops/' + id + size + '.webp';
-    scenes.push(img); // kept, so the browser does not drop them before they are shown
-  }
-  FIRST.forEach(function (id) {
-    part('scene ' + id, 35 / FIRST.length);
-    scene(id, function () { done('scene ' + id); });
-  });
-  function restOfScenes() { honeys.forEach(function (id) { if (FIRST.indexOf(id) < 0) scene(id, null); }); }
+  // The page already preloads the correct, versioned first backdrop. Only HoneyBackdrop fetches the rest.
+  part('scene', 35);
 
-  window.addEventListener('naqaa:jar-ready', function () { done('app'); done('jar'); files.forEach(done); }, { once: true });
-  document.addEventListener('load', function (event) {
+  window.addEventListener('naqaa:jar-ready', function () {
+    done('app'); done('jar'); files.forEach(done);
+    if (document.querySelector('.honey-shelf')) done('scene');
+    // Reveal the lower catalog under the splash so its layout cannot consume the first turn.
+    root.classList.remove('is-opening');
+  }, { once: true });
+  function sceneReady(event) {
     var el = event.target;
-    if (el.classList && el.classList.contains('hb-real')) done('app');
-  }, true);
+    if (el.classList && el.classList.contains('hb-real')) {
+      done('scene');
+      document.removeEventListener('load', sceneReady, true);
+      document.removeEventListener('error', sceneReady, true);
+    }
+  }
+  document.addEventListener('load', sceneReady, true);
+  document.addEventListener('error', sceneReady, true);
   window.addEventListener('load', function () {
     if (document.fonts) document.fonts.ready.then(function () { done('fonts'); }); else done('fonts');
   });
@@ -71,8 +68,9 @@
     if (n < 100) return void setTimeout(tick, 16);
     splash.classList.add('is-done');
     root.classList.remove('is-opening');
-    restOfScenes();
-    window.dispatchEvent(new Event('naqaa:splash-done'));
+    requestAnimationFrame(function () {
+      window.dispatchEvent(new Event('naqaa:splash-done'));
+    });
     setTimeout(function () { splash.remove(); }, 400);
   }
   tick();

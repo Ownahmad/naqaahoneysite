@@ -1,10 +1,11 @@
 import {
   ACESFilmicToneMapping, Box3, CanvasTexture, Clock, DirectionalLight, DoubleSide, Group, HemisphereLight,
-  MathUtils, Mesh, MeshBasicMaterial, NormalBlending, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene,
-  SRGBColorSpace, Vector3, WebGLRenderer, type MeshStandardMaterial,
+  MathUtils, Mesh, MeshBasicMaterial, NormalBlending, PerspectiveCamera, PlaneGeometry, Scene,
+  SRGBColorSpace, Vector3, WebGLRenderer, type MeshStandardMaterial, Texture,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { modestDevice } from '../jar-geometry';
+
 
 /*
  * A 3D honeybee that lives on the page for the whole visit. It flies on its own: every few seconds it
@@ -18,16 +19,16 @@ type Station = { x: number; y: number; yaw: number; pitch: number; roll: number 
 
 // x/y are in viewport units (-1..1, y up). yaw: 0 = facing right, 180 = facing left, 90 = facing the viewer.
 const DESKTOP: Station[] = [
-  { x: -0.82, y: 0.42, yaw: 30, pitch: 6, roll: -4 },
-  { x: 0.84, y: -0.05, yaw: 150, pitch: 10, roll: 6 },
-  { x: -0.84, y: -0.4, yaw: 40, pitch: -6, roll: -8 },
-  { x: 0.82, y: 0.36, yaw: 140, pitch: 8, roll: 4 },
+  { x: -0.91, y: 0.42, yaw: 30, pitch: 6, roll: -4 },
+  { x: 0.91, y: -0.05, yaw: 150, pitch: 10, roll: 6 },
+  { x: -0.91, y: -0.4, yaw: 40, pitch: -6, roll: -8 },
+  { x: 0.91, y: 0.36, yaw: 140, pitch: 8, roll: 4 },
 ];
 const MOBILE: Station[] = [
-  { x: 0.6, y: 0.3, yaw: 150, pitch: 6, roll: -4 },
-  { x: -0.6, y: 0.02, yaw: 30, pitch: 10, roll: 6 },
-  { x: 0.6, y: -0.42, yaw: 140, pitch: -6, roll: -8 },
-  { x: -0.58, y: 0.45, yaw: 40, pitch: 8, roll: 4 },
+  { x: 0.82, y: 0.3, yaw: 150, pitch: 6, roll: -4 },
+  { x: -0.82, y: 0.02, yaw: 30, pitch: 10, roll: 6 },
+  { x: 0.82, y: -0.42, yaw: 140, pitch: -6, roll: -8 },
+  { x: -0.82, y: 0.45, yaw: 40, pitch: 8, roll: 4 },
 ];
 // The bee's own rhythm: it rests this many seconds (random in the range) before flying to another spot.
 const REST: [number, number] = [3.5, 6.5];
@@ -55,9 +56,10 @@ function loadWingTexture(url: string) {
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       const c = document.createElement('canvas');
-      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.width = Math.min(320, img.naturalWidth);
+      c.height = Math.round(img.naturalHeight * c.width / img.naturalWidth);
       const ctx = c.getContext('2d', { willReadFrequently: true })!;
-      ctx.drawImage(img, 0, 0);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
       const data = ctx.getImageData(0, 0, c.width, c.height);
       const d = data.data;
       // The wing is photographed on black: turn brightness into transparency, then lift it to a glassy shine.
@@ -80,21 +82,19 @@ function loadWingTexture(url: string) {
 
 export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: string; wingUrl: string; onReady: () => void; onMove?: (x: number, y: number, sizePx: number) => void }) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
 
   const scene = new Scene();
-  const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
+  // The small bee uses the baked colours and direct light, avoiding a second room render.
 
   const camera = new PerspectiveCamera(30, 1, 0.1, 100);
   camera.position.set(0, 0, 10);
 
   // Warm honey-shop light instead of a neutral studio.
-  scene.add(new HemisphereLight(0xfff3dc, 0x7a4f17, 1.3));
+  scene.add(new HemisphereLight(0xfff3dc, 0x7a4f17, 2.4));
   const key = new DirectionalLight(0xffe7b8, 2.6); key.position.set(3, 5, 6); scene.add(key);
   const rim = new DirectionalLight(0xffc35c, 2.0); rim.position.set(-5, 2, -4); scene.add(rim);
 
@@ -115,8 +115,11 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
     canvas.style.width = canvas.style.height = `${box}px`;
   };
   let mobile = innerWidth < 760;
+  const bodyPixels = () => mobile ? Math.min(45, innerWidth * 0.105) : Math.min(88, innerHeight * 0.1);
   const resize = () => {
     mobile = innerWidth < 760;
+    // Reserve room for the largest wing span once per resize, not during each flap.
+    setBox(bodyPixels() * 2.9);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   };
@@ -132,20 +135,31 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
   addEventListener('pointermove', onPointer, { passive: true });
 
   const flaps: { g: Group; phase: number }[] = [];
-  let loaded = false;
   let disposed = false;
 
+  const release = (root: Group) => {
+    const textures = new Set<Texture>();
+    root.traverse(child => {
+      if (!(child instanceof Mesh)) return;
+      child.geometry.dispose();
+      for (const material of [child.material].flat()) {
+        for (const value of Object.values(material)) if (value instanceof Texture) textures.add(value);
+        material.dispose();
+      }
+    });
+    textures.forEach(texture => texture.dispose());
+  };
+
   Promise.all([new GLTFLoader().loadAsync(opts.modelUrl), loadWingTexture(opts.wingUrl)]).then(([gltf, wingTex]) => {
-    if (disposed) return;
+    if (disposed) { release(gltf.scene); wingTex.dispose(); return; }
     const model = gltf.scene;
     model.traverse(o => {
       const m = o as Mesh;
       if (!m.isMesh) return;
       m.frustumCulled = false;
       const mat = m.material as MeshStandardMaterial;
-      mat.envMapIntensity = 0.75;
       // The source model bakes its colour into a full-strength emissive map, which flattens the lighting.
-      mat.emissiveIntensity = 0.25;
+      mat.emissiveIntensity = 0.38;
     });
     const holder = new Group();
     holder.add(model);
@@ -190,7 +204,7 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
       }
       beeRoot.add(side);
     }
-    loaded = true;
+    raf = requestAnimationFrame(frame);
     opts.onReady();
   }).catch(err => console.warn('Scroll bee could not load', err));
 
@@ -214,9 +228,12 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
   const cur = { x: from.x, y: from.y, s: 1, yaw: from.yaw, pitch: from.pitch, roll: from.roll, moving: 0 };
   let raf = 0;
 
-  const frame = () => {
+  let lastRender = 0;
+  const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    if (!loaded) return;
+    // Leave more GPU time for the carousel while hovering. Keep full refresh during flight.
+    if (document.hidden || (legT >= 1 && now - lastRender < (modestDevice ? 30 : 15))) return;
+    lastRender = now;
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
 
@@ -257,8 +274,7 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
     const halfW = halfH * camera.aspect;
     const hover = Math.sin(t * 2.1) * 0.045 + Math.sin(t * 3.7) * 0.015;
     flight.position.set(cur.x * halfW + Math.sin(t * 1.3) * 0.04 + mouse.sx * 0.12, cur.y * halfH + hover * halfH * 0.5 + mouse.sy * 0.08, Math.sin(t * 0.9) * 0.15);
-    // ~13% of the screen height on desktop, ~13% of the width on phones (0.78 of the old 17%: cut 35%, then 20% bigger).
-    const size = mobile ? (halfW * 2 * 0.17 * 0.78) : (halfH * 2 * 0.17 * 0.78);
+    const size = bodyPixels() * halfH * 2 / innerHeight;
     flight.scale.setScalar(size * cur.s);
     flight.rotation.set(0, -MathUtils.degToRad(cur.yaw + mouse.sx * 12), 0);
     const pitch = cur.pitch - clamp(vy * 22, -28, 28) + Math.sin(t * 2.1 + 1) * 3 + mouse.sy * 6;
@@ -277,8 +293,6 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
     const sx = (flight.position.x / (halfHAt * camera.aspect) + 1) / 2 * innerWidth;
     const sy = (1 - flight.position.y / halfHAt) / 2 * innerHeight;
     const beePx = (size * cur.s) / (halfHAt * 2) * innerHeight;
-    // Wings, tilt and the hover bob all stay inside ~2.4x the body size.
-    setBox(beePx * 2.4);
     const x0 = Math.round(sx - box / 2), y0 = Math.round(sy - box / 2);
     camera.setViewOffset(innerWidth, innerHeight, x0, y0, box, box);
     canvas.style.transform = `translate3d(${x0}px, ${y0}px, 0)`;
@@ -286,7 +300,6 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
     // Lets the page keep its close button beside the bee.
     opts.onMove?.(sx, sy, beePx);
   };
-  raf = requestAnimationFrame(frame);
 
   return () => {
     disposed = true;
@@ -294,6 +307,7 @@ export function startScrollBee(canvas: HTMLCanvasElement, opts: { modelUrl: stri
     removeEventListener('resize', resize);
     removeEventListener('pointermove', onPointer);
     removeEventListener('naqaa:cart-add', onCartAdd);
+    release(beeRoot);
     renderer.dispose();
   };
 }
