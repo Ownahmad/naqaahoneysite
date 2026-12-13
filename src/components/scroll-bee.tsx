@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { text, useI18n } from '@/i18n';
+import { crawler } from '@/lib/crawler';
 
 const hiddenKey = 'naqaa-scroll-bee-hidden';
 
@@ -53,7 +54,7 @@ export function ScrollBee() {
 
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas || hidden) return;
+    if (!canvas || hidden || crawler) return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (motion.matches || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
     let stop: (() => void) | undefined;

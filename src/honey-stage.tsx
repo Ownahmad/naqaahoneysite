@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { text, useI18n } from '@/i18n';
 import { productPath, products } from './products';
 import { HoneyShelf } from './honey-shelf';
+import { crawler } from './lib/crawler';
 import type { Carousel } from './honey-carousel3d';
 import './honey-stage.css';
 
@@ -26,7 +27,7 @@ export function HoneyStage() {
   const stage = useRef<HTMLDivElement>(null);
   const carousel = useRef<Carousel | null>(null);
   const [front, setFront] = useState(0);
-  const [flat, setFlat] = useState(false);
+  const [flat, setFlat] = useState(crawler);
 
   useEffect(() => {
     let cancelled = false;
