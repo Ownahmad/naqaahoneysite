@@ -247,7 +247,7 @@ const storeData = () => ({
   description: 'محل عسل أردني في الزرقاء الجديدة: عسل طبيعي مفحوص مخبريًا (سدر، جرجير، حبة البركة، حمضيات، مرار، شوكيات)، عكبر، غذاء ملكات النحل وحبوب اللقاح، مع توصيل لكل محافظات الأردن.',
   url: site,
   telephone: '+962782307118',
-  image: `${site}/storefront-preview.jpg?v=2`,
+  image: `${site}/storefront-preview.jpg`,
   logo: `${site}/images/brand-logo.webp`,
   priceRange: '3 - 26 JOD',
   currenciesAccepted: 'JOD',
