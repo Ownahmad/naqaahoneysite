@@ -19,7 +19,7 @@ import { offerRunning, YearEndOffer } from './year-end-offer';
 import { HoneyStage } from './honey-stage';
 import { HoneyBackdrop } from './honey-backdrop';
 import { KiloGift } from './kilo-gift';
-import { buzz, HoldToConfirm, SlideToConfirm, useTweenedNumber } from './button-effects';
+import { buzz, HoldToConfirm, SlideToConfirm, usePill, useTweenedNumber } from './button-effects';
 
 /** The most of one item a single order can hold (the server refuses more). */
 const MAX_QTY = 99;
@@ -130,10 +130,12 @@ function BrandMark({ large = false, header = false }: { large?: boolean; header?
 }
 
 function ProductCard({ product, favorite, onFavorite, onAdd }: { product: Product; favorite: boolean; onFavorite: () => void; onAdd: (product: Product, key: string, price: number) => void }) {
-  const { t, s, money, dir } = useI18n();
+  const { t, s, dir } = useI18n();
   const [quantityKey, setQuantityKey] = useState(() => product.quantities.find(item => item.key === 'half')?.key ?? product.quantities[0].key);
   const selected = product.quantities.find(item => item.key === quantityKey) ?? product.quantities[0];
   const price = sizePrice(product, selected);
+  // Changing the size: the gold pill glides to it and the price counts to the new amount.
+  const [sizes, sizePill] = usePill<HTMLDivElement>('[aria-pressed="true"]', quantityKey, t);
   const category = product.category === 'honey' ? s.honey : product.category === 'bee' ? s.beeProducts : s.dermoder;
   // "Add to cart" turns into a check for a moment; the star pops when saved.
   const [added, setAdded] = useState(0);
@@ -162,10 +164,11 @@ function ProductCard({ product, favorite, onFavorite, onAdd }: { product: Produc
       </a>
       <div className="relative z-20 flex flex-1 flex-col justify-between gap-2 p-3 sm:min-h-[136px] sm:flex-row sm:items-end sm:gap-3 sm:p-4">
         <div><span className="product-category mb-2 hidden rounded-full border px-2.5 py-1 text-[11px] font-bold sm:inline-flex">{t(category)}</span><h3 className="font-display text-base font-bold leading-tight text-[#f2dfb3] sm:text-xl"><a className="focus-ring hover:underline" href={productPath(product.id)}>{t(product.name)}</a></h3><p className="mt-2 hidden text-sm text-zinc-400 sm:block">{t(product.description)}</p></div>
-        <div className="shrink-0 sm:text-end" dir={dir}><strong className="product-price font-display text-xl sm:text-2xl">{money(price)}</strong><span className="block text-[10px] font-bold text-zinc-400">{t(selected.label)}</span></div>
+        <div className="shrink-0 sm:text-end" dir={dir}><strong className="product-price font-display text-xl sm:text-2xl"><AnimatedMoney value={price} /></strong><span key={quantityKey} className="size-label block text-[10px] font-bold text-zinc-400">{t(selected.label)}</span></div>
       </div>
-      <div className={`relative z-20 mx-3 mb-3 grid gap-1 rounded-xl sm:mx-4 sm:mb-4 sm:gap-1.5 border border-white/5 bg-[#141414] p-1 ${product.quantities.length > 2 ? 'grid-cols-3' : product.quantities.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`} role="group" aria-label={`${t(s.selectQuantity)} ${t(product.name)}`}>
-        {product.quantities.map(item => <button key={item.key} type="button" onClick={() => setQuantityKey(item.key)} aria-pressed={quantityKey === item.key} className={`focus-ring rounded-lg px-0.5 py-2 text-[11px] font-extrabold sm:px-2 sm:text-xs ${quantityKey === item.key ? 'bg-[#b77c24] text-black' : 'text-[#c6ad81] hover:bg-[#222]'}`}><span dir="auto" className="block whitespace-nowrap sm:hidden">{t(item.short ?? item.label)}</span><span dir="auto" className="hidden sm:block">{t(item.label)}</span>{t(item.grams) !== t(item.label) && <span dir="auto" className="mt-0.5 hidden text-[10px] font-normal opacity-75 sm:block">{t(item.grams)}</span>}</button>)}
+      <div ref={sizes} className={`size-tabs relative z-20 mx-3 mb-3 grid gap-1 rounded-xl sm:mx-4 sm:mb-4 sm:gap-1.5 border border-white/5 bg-[#141414] p-1 ${product.quantities.length > 2 ? 'grid-cols-3' : product.quantities.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`} role="group" aria-label={`${t(s.selectQuantity)} ${t(product.name)}`}>
+        {sizePill}
+        {product.quantities.map(item => <button key={item.key} type="button" onClick={() => { if (item.key !== quantityKey) buzz(8); setQuantityKey(item.key); }} aria-pressed={quantityKey === item.key} className={`focus-ring rounded-lg px-0.5 py-2 text-[11px] font-extrabold sm:px-2 sm:text-xs ${quantityKey === item.key ? 'text-black' : 'text-[#c6ad81] hover:bg-[#222]'}`}><span dir="auto" className="block whitespace-nowrap sm:hidden">{t(item.short ?? item.label)}</span><span dir="auto" className="hidden sm:block">{t(item.label)}</span>{t(item.grams) !== t(item.label) && <span dir="auto" className="mt-0.5 hidden text-[10px] font-normal opacity-75 sm:block">{t(item.grams)}</span>}</button>)}
       </div>
       <div className="relative z-20 mx-3 mb-3 grid gap-2 sm:mx-4 sm:mb-4">
         <button type="button" onClick={() => { onAdd(product, quantityKey, price); setAdded(n => n + 1); buzz(); }} className={`honey-button flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#d69b39] py-2.5 text-xs font-extrabold sm:gap-2 sm:text-sm text-black ${added ? 'btn-done' : ''}`} aria-label={`${t(s.addCart)} ${t(product.name)}`}>{added ? <>{t(text('انضاف للسلة', 'Added'))} <Check size={16} className="btn-check" aria-hidden="true" /></> : <>{t(s.addCart)} <ShoppingCart size={16} /></>}</button>
@@ -193,19 +196,7 @@ function ProductCatalog({ filter, setFilter, favorites, onFavorite, onAdd }: { f
     setSlide(current => ({ way: forward ? 'next' : 'prev', n: current.n + 1 }));
   };
   // 02. The gold pill measures the selected tab and glides there.
-  const tabs = useRef<HTMLDivElement>(null);
-  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  useLayoutEffect(() => {
-    const box = tabs.current;
-    if (!box) return;
-    const measure = () => {
-      const active = box.querySelector<HTMLElement>('[aria-selected="true"]');
-      if (active) setPill({ x: active.offsetLeft, y: active.offsetTop, w: active.offsetWidth, h: active.offsetHeight });
-    };
-    measure();
-    const watch = new ResizeObserver(measure); watch.observe(box);
-    return () => watch.disconnect();
-  }, [filter, t]);
+  const [tabs, pill] = usePill<HTMLDivElement>('[aria-selected="true"]', filter, t);
   // 09. Tapping a tab slides the products in from the side of that tab.
   const pickTab = (key: CatalogFilter) => {
     if (key === filter) return;
@@ -243,7 +234,7 @@ function ProductCatalog({ filter, setFilter, favorites, onFavorite, onAdd }: { f
         <div className="mb-8 flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
           <div><span className="mb-3 block text-xs font-extrabold tracking-[.2em] text-[#d5a955]">{t(s.shelves)}</span><h2 className="font-display text-4xl text-[#f3dfae] sm:text-5xl">{t(s.products)}</h2><p className="mt-3 max-w-2xl text-zinc-300">{t(s.productIntro)}</p></div>
           <div ref={tabs} className="catalog-tabs flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-black/70 p-1.5" role="tablist" aria-label={t(s.filterProducts)}>
-            {pill && <span className="tab-pill" aria-hidden="true" style={{ width: pill.w, height: pill.h, transform: `translate(${pill.x}px, ${pill.y}px)` }} />}
+            {pill}
             {filters.map(item => <button key={item.key} role="tab" aria-selected={filter === item.key} onClick={() => pickTab(item.key)} className={`focus-ring rounded-full px-4 py-2.5 text-sm font-extrabold ${filter === item.key ? 'text-black' : 'text-[#d8c39a] hover:bg-white/10'}`}>{item.key === 'favorites' && <Star className="me-1 inline-block" size={14} aria-hidden="true" />}{t(item.label)}</button>)}
           </div>
         </div>

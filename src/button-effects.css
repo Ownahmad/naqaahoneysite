@@ -100,6 +100,13 @@
 .catalog-tabs { position: relative; isolation: isolate; }
 .catalog-tabs [role="tab"] { position: relative; z-index: 1; }
 .storefront-light .catalog-tabs [role="tab"][aria-selected="true"], .catalog-tabs [role="tab"][aria-selected="true"] { background-color: transparent; }
+/* The sizes on a product card use the same pill; the size name under the price fades in. */
+.size-tabs { isolation: isolate; }
+.size-tabs button { position: relative; z-index: 1; transition: color .25s; }
+.storefront-light .size-tabs button[aria-pressed="true"] { background-color: transparent; }
+.size-tabs .tab-pill { border-radius: .5rem; }
+.size-label { animation: copy-in .3s ease-out; }
+@media (prefers-reduced-motion: reduce) { .size-label { animation: none; } }
 .tab-pill {
   position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px; background: var(--store-gold, #d69b39);
   box-shadow: 0 4px 14px rgb(140 90 20 / .25); pointer-events: none;

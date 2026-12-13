@@ -1,6 +1,6 @@
 // Small interactive buttons shared by the store and the dashboard: hold to confirm, slide to confirm, copy with
 // a short "copied" state, and a bouncy switch. Each one works with the keyboard and respects reduced motion (CSS).
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronsLeft, ChevronsRight, Copy } from 'lucide-react';
 import './button-effects.css';
 
@@ -132,6 +132,24 @@ export function useTweenedNumber(value: number, ms = 450) {
     return () => cancelAnimationFrame(frame);
   }, [value, ms]);
   return shown;
+}
+
+/** 02. A gold pill that measures the selected button in a row and glides to it. Put the ref on the row and the pill inside it. */
+export function usePill<T extends HTMLElement>(active: string, ...changes: unknown[]) {
+  const row = useRef<T>(null);
+  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const box = row.current;
+    if (!box) return;
+    const measure = () => {
+      const el = box.querySelector<HTMLElement>(active);
+      if (el) setPill({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+    };
+    measure();
+    const watch = new ResizeObserver(measure); watch.observe(box);
+    return () => watch.disconnect();
+  }, [active, ...changes]);
+  return [row, pill && <span className="tab-pill" aria-hidden="true" style={{ width: pill.w, height: pill.h, transform: `translate(${pill.x}px, ${pill.y}px)` }} />] as const;
 }
 
 /** 05. Magnetic button: leans toward the mouse a little, then springs back. Mouse only, off for reduced motion. */
