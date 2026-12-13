@@ -13,7 +13,7 @@ export const json = (data: unknown, status = 200, headers: Record<string, string
   });
 export const fail = (status: number, message: string) => json({ ok: false, error: message }, status);
 
-export const CITIES = ['عمّان', 'الزرقاء', 'إربد', 'السلط', 'المفرق', 'جرش', 'عجلون', 'مأدبا', 'الكرك', 'الطفيلة', 'معان', 'العقبة'];
+export const CITIES = ['عمّان', 'الزرقاء الجديدة', 'الزرقاء', 'إربد', 'السلط', 'المفرق', 'جرش', 'عجلون', 'مأدبا', 'الكرك', 'الطفيلة', 'معان', 'العقبة'];
 export const STATUSES = ['new', 'preparing', 'out', 'done', 'cancelled'] as const;
 export const PICKUP_SLOTS = ['الصبح (٩–١٢)', 'الظهر (١٢–٣)', 'العصر (٣–٦)', 'المسا (٦–١٠)'];
 

@@ -171,7 +171,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
             <label className="nq-field"><span>{t(text('المدينة (اختياري)', 'City (optional)'))}</span>
               <select name="city" value={city} onChange={event => setCity(event.target.value)}>
                 <option value="">{t(text('اختار المدينة', 'Choose a city'))}</option>
-                {(config?.cities ?? []).map(city => <option key={city} value={city}>{city}</option>)}
+                {(config?.cities ?? []).map(city => <option key={city} value={city}>{city === 'الزرقاء' ? t(text('الزرقاء (باقي المناطق)', 'الزرقاء (other areas)')) : city}</option>)}
               </select>
             </label>
             <label className="nq-field"><span>{t(text('العنوان بالتفصيل (اختياري)', 'Full address (optional)'))}</span><textarea name="address" rows={2} maxLength={300} placeholder={t(text('المنطقة، الشارع، رقم البناية، علامة مميزة', 'Area, street, building number, a landmark'))} /></label>
@@ -196,7 +196,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
           {mode === 'delivery' && <div className="nq-row"><span>{t(text('التوصيل', 'Delivery'))}</span><span>{fee === null ? t(text('اختار المدينة', 'Choose a city')) : fee ? money(fee) : t(text('مجاني', 'Free'))}</span></div>}
           <div className="nq-row nq-total"><span>{t(text('المجموع', 'Total'))}</span><strong>{money(total)}</strong></div>
           <p className="nq-muted">{mode === 'delivery' ? fee === null
-            ? t(text('الدفع عند الاستلام. التوصيل مجاني للزرقاء، ودينارين لباقي المملكة (مش محسوبة بالمجموع لحد ما تختار المدينة).', 'Cash on delivery. Delivery is free in Zarqa and 2 JOD anywhere else in Jordan (not in the total until you choose a city).'))
+            ? t(text('الدفع عند الاستلام. التوصيل مجاني للزرقاء الجديدة، ودينارين لباقي المملكة (مش محسوبة بالمجموع لحد ما تختار المدينة).', 'Cash on delivery. Delivery is free in New Zarqa and 2 JOD anywhere else in Jordan (not in the total until you choose a city).'))
             : t(text('الدفع عند الاستلام.', 'Cash on delivery.')) : t(text('الدفع بالمحل عند الاستلام.', 'Pay at the shop when you pick it up.'))}</p>
         </div>
 

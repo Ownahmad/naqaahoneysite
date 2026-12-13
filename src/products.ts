@@ -71,10 +71,10 @@ export const bundles: Bundle[] = [
 export const BUNDLE_KEY = 'bundle';
 
 /**
- * Delivery in JOD: free inside Zarqa, 2 JOD for any other city. The power bundle's price already includes delivery.
+ * Delivery in JOD: free in New Zarqa only, 2 JOD for the rest of Zarqa and any other city. The power bundle's price already includes delivery.
  * null while no city is chosen. Shared by the checkout and by the Worker, like the prices.
  */
-export const FREE_DELIVERY_CITY = 'الزرقاء';
+export const FREE_DELIVERY_CITY = 'الزرقاء الجديدة';
 export const DELIVERY_FEE = 2;
 export function deliveryFee(city: string | null | undefined, productIds: string[]): number | null {
   if (productIds.includes('bundle-power')) return 0;
