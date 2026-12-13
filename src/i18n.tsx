@@ -99,7 +99,7 @@ const strings = {
   visitEyebrow: text('موقعنا', 'Our location'),
   visit: text('زورونا في المحل', 'Visit our shop'),
   visitCopy: text('أبوابنا مفتوحة لكم لتجربة الأصناف بأنفسكم واختيار اللي بناسبكم. بنتشرف بزيارتكم في أي وقت.', 'Our doors are open so you can explore the varieties and choose what suits you. We would be delighted to welcome you.'),
-  openHours: text('الدوام: السبت للخميس من 12:30 الظهر لـ 11 بالليل، والجمعة من بعد الصلاة للساعة 2', 'Open Saturday to Thursday 12:30 pm to 11 pm, Friday after the noon prayer until 2 pm'),
+  openHours: text('الدوام: السبت للخميس من 12:30 الظهر لـ 11 بالليل، والجمعة من بعد الصلاة للساعة 2 الظهر', 'Open Saturday to Thursday 12:30 pm to 11 pm, Friday after the noon prayer until 2 pm'),
   shopAddress: text('الزرقاء الجديدة، شارع الكرامة، قبل فندق الجوابرة، مقابل المركزية لشحن السيارات', 'Al-Karama Street, before Al-Jawabreh Hotel, New Zarqa'),
   googleMaps: text('افتح في خرائط جوجل', 'Open in Google Maps'),
   googleReviews: text('قيّموا محلنا على Google', 'Review our shop on Google'),
