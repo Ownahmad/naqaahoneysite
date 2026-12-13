@@ -250,7 +250,7 @@ function ProductCatalog({ filter, setFilter, favorites, onFavorite, onAdd }: { f
         {filter === 'favorites' && visible.length === 0 && <p className="rounded-2xl border border-white/10 p-5">{t(text('المفضلة فارغة. اضغط على نجمة أي منتج لإضافته.', 'Your favorites list is empty. Select a product’s star to save it.'))}</p>}
         <div className="catalog-sort mb-4 flex items-center gap-2">
           <label htmlFor="catalog-sort" className="text-sm font-bold">{t(text('الترتيب', 'Sort'))}</label>
-          <select id="catalog-sort" value={sort} onChange={event => pickSort(event.target.value as typeof sort)} className="focus-ring rounded-full border px-3 py-2 text-sm font-bold">
+          <select id="catalog-sort" value={sort} onChange={event => pickSort(event.target.value as typeof sort)} className="focus-ring rounded-full border px-3 py-2 text-base font-bold sm:text-sm">
             <option value="default">{t(text('الافتراضي', 'Default'))}</option>
             <option value="low">{t(text('السعر: الأقل أولاً', 'Price: low to high'))}</option>
             <option value="high">{t(text('السعر: الأعلى أولاً', 'Price: high to low'))}</option>
@@ -551,7 +551,7 @@ function Home() {
             </ul>
             <p lang="ar" dir="rtl" className="hero-verse-line font-quran">﴿فِيهِ شِفَاءٌ لِلنَّاسِ﴾</p>
             {language === 'en' && <p className="-mt-1 text-sm italic text-[#e9d6a8]">{t(s.quranTranslation)}</p>}
-            <a href="https://www.jbka.org.jo/JBKA/showResult.php?id=NDAxNjIzODYzMDExODg5NDg" target="_blank" rel="noopener noreferrer" className="hero-proof focus-ring">
+            <a href="https://www.jbka.org.jo/JBKA/showResult.php?id=NDAyNDI5OTk4ODA3MDIyNzg" target="_blank" rel="noopener noreferrer" className="hero-proof focus-ring">
               <span className="hero-proof-seal"><img src="/images/quality-seal-preview.webp" alt="" decoding="async" /></span>
               <span><strong>{t(text('ختم الفحص المخبري', 'Lab test seal'))}</strong><small>{t(text('نقابة النحالين الأردنيين', 'Jordanian Beekeepers Association'))}</small></span>
             </a>
