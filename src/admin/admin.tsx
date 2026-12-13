@@ -185,6 +185,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           {data.orders.map(order => {
             const next = NEXT[order.status];
             const count = order.items.reduce((n, i) => n + i.qty, 0);
+            const fee = Math.round((order.total - order.items.reduce((sum, item) => sum + item.price * item.qty, 0)) * 100) / 100; // the total includes delivery
             return (
               <article key={order.id} className={`nqa-order is-${order.status}${fresh.has(order.id) ? ' is-fresh' : ''}`}>
                 <div className="nqa-order-head">
@@ -211,7 +212,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 </ul>
                 {order.note && <p className="nqa-note">ملاحظة: {order.note}</p>}
                 <div className="nqa-order-foot">
-                  <strong>{jd(order.total)} <small className="nqa-muted">({count} قطعة)</small></strong>
+                  <strong>{jd(order.total)} <small className="nqa-muted">({count} قطعة{fee > 0 ? `، منها توصيل ${jd(fee)}` : ''})</small></strong>
                   <div className="nqa-buttons">
                     {next && <button type="button" className="nqa-next" disabled={busyId === order.id} onClick={() => setStatus(order, next.to)}>{busyId === order.id && <span className="btn-spinner" aria-hidden="true" />}{order.mode === 'pickup' ? next.pickup : next.delivery}</button>}
                     {order.status !== 'cancelled' && order.status !== 'done' && <HoldToConfirm className="nqa-cancel" disabled={busyId === order.id} onConfirm={() => setStatus(order, 'cancelled')}>اضغط مطوّل للإلغاء</HoldToConfirm>}

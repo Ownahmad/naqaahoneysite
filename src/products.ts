@@ -71,6 +71,18 @@ export const bundles: Bundle[] = [
 export const BUNDLE_KEY = 'bundle';
 
 /**
+ * Delivery in JOD: free inside Zarqa, 2 JOD for any other city. The power bundle's price already includes delivery.
+ * null while no city is chosen. Shared by the checkout and by the Worker, like the prices.
+ */
+export const FREE_DELIVERY_CITY = 'الزرقاء';
+export const DELIVERY_FEE = 2;
+export function deliveryFee(city: string | null | undefined, productIds: string[]): number | null {
+  if (productIds.includes('bundle-power')) return 0;
+  if (!city) return null;
+  return city === FREE_DELIVERY_CITY ? 0 : DELIVERY_FEE;
+}
+
+/**
  * One cart line, resolved from the catalog: the name, the size label and the unit price.
  * Shared by the cart in the browser and by the Worker, which recomputes every price on its side.
  */

@@ -27,6 +27,7 @@ export default function OrderStatusPage({ code }: { code: string }) {
   const Back = dir === 'rtl' ? ArrowRight : ArrowLeft;
   const current = order ? STEPS.indexOf(order.status) : -1;
   const outLabel = order?.mode === 'pickup' ? text('جاهز للاستلام', 'Ready for pickup') : text('بالطريق إليك', 'On the way');
+  const fee = order ? Math.round((order.total - order.items.reduce((sum, item) => sum + item.price * item.qty, 0)) * 100) / 100 : 0; // the total includes delivery
   return (
     <main dir={dir} className="storefront-light nq-page">
       <div className="nq-page-inner">
@@ -47,6 +48,7 @@ export default function OrderStatusPage({ code }: { code: string }) {
             )}
             <div className="nq-summary">
               {order.items.map(item => <div key={item.id + item.key} className="nq-row"><span>{item.name} <span className="nq-muted">({item.size}) × {item.qty}</span></span><span>{money(item.price * item.qty)}</span></div>)}
+              {fee > 0 && <div className="nq-row"><span>{t(text('التوصيل', 'Delivery'))}</span><span>{money(fee)}</span></div>}
               <div className="nq-row nq-total"><span>{t(text('المجموع', 'Total'))}</span><strong>{money(order.total)}</strong></div>
             </div>
             <CopyButton className="nq-copy-wide" text={window.location.href} label={t(text('انسخ رابط المتابعة', 'Copy tracking link'))} copiedLabel={t(text('تم نسخ الرابط', 'Link copied'))} />

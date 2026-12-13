@@ -1,7 +1,7 @@
 // Naqaa Honey Worker: serves the built site from ./dist and answers /api/* (orders, customer accounts, dashboard).
 // Every /api request goes through one guard first: same-site check for writes (CSRF), body size cap,
 // a generic message for unexpected errors (details go to the Cloudflare logs only) and security headers.
-import { orderLine, BUNDLE_KEY } from '../src/products';
+import { orderLine, deliveryFee, BUNDLE_KEY } from '../src/products';
 import {
   type Env, json, fail, clean, jordanPhone, jordanToday, addDays, CITIES, STATUSES, PICKUP_SLOTS,
   readJson, sha256, randomCode, setting, hit, isBlocked, clearHits, ipOf, same, suspicious,
@@ -83,7 +83,9 @@ async function createOrder({ request, env, ctx, url }: Ctx) {
     seen.add(id + '|' + key);
     items.push({ id, key, name: line.name.ar, size: key === BUNDLE_KEY ? 'بكج' : line.size.ar, qty, price: line.unitPrice });
   }
-  const total = Math.round(items.reduce((s, i) => s + i.price * i.qty, 0) * 100) / 100;
+  // The total includes delivery; what is above the items' sum is the delivery fee (that is how the pages show it).
+  const fee = mode === 'delivery' ? deliveryFee(city, items.map(i => i.id)) ?? 0 : 0;
+  const total = Math.round((items.reduce((s, i) => s + i.price * i.qty, 0) + fee) * 100) / 100;
 
   // Limits per number and per network, so nobody can flood the dashboard.
   const now = Date.now(), since = now - 10 * 60000;
