@@ -132,6 +132,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
 </head>
 <body>
   <header>
+    <a class="back" href="/#products" data-back aria-label="رجوع" title="رجوع"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
     <a href="/"><img src="/images/brand-logo.webp" alt="شعار عسل النقاء" width="48" height="48">عسل النقاء</a>
     <a class="to-cart" href="/?cart=open">السلة <span data-cart-count hidden>0</span></a>
   </header>

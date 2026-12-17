@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Gift, ShoppingCart, X } from 'lucide-react';
 import { text, useI18n } from '@/i18n';
 import { products, productThumbnail, sizePrice } from './products';
+import { useLeave } from './button-effects';
 import './kilo-gift.css';
 
 /**
@@ -32,6 +33,8 @@ export function KiloGift({ open, close, addLines, checkout, openCart, startWith 
   const [picks, setPicks] = useState<(string | null)[]>([null]);
   const [active, setActive] = useState(0);
   const [done, setDone] = useState(false);
+  // Closes the way it came in, a little faster.
+  const { mounted, leaving } = useLeave(open);
 
   useEffect(() => {
     if (!open) return;
@@ -42,7 +45,7 @@ export function KiloGift({ open, close, addLines, checkout, openCart, startWith 
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!open) return null;
+  if (!mounted) return null;
   const chooseShape = (next: typeof SHAPES[number]) => {
     setShape(next);
     // keep what was already chosen where the honey comes in the new size
@@ -65,7 +68,7 @@ export function KiloGift({ open, close, addLines, checkout, openCart, startWith 
   const name = (id: string) => t(honeys.find(h => h.id === id)!.name);
 
   return (
-    <div className="kg-backdrop" onClick={close}>
+    <div className={`kg-backdrop ${leaving ? 'is-leaving' : ''}`} onClick={close} inert={leaving}>
       <div dir={dir} role="dialog" aria-modal="true" aria-labelledby="kg-title" className="kg-sheet" onClick={event => event.stopPropagation()}>
         <button type="button" className="kg-close focus-ring" onClick={close} aria-label={t(text('إغلاق', 'Close'))}><X size={20} /></button>
 

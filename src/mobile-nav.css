@@ -32,19 +32,28 @@
 .dock-cell.is-filling svg { animation: cell-fill .6s ease-out; }
 @keyframes cell-fill { from { fill: rgb(224 164 58 / 0); } }
 
-/* The menu opens upward out of the bar. */
-.mobile-dock-menu { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2,.8,.2,1); }
+/* The menu opens upward out of the bar in 0.3 s and folds back faster, in 0.2 s. */
+.mobile-dock-menu { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .2s cubic-bezier(.2,.8,.2,1); }
 .mobile-dock-menu > * { min-height: 0; overflow: hidden; }
-.mobile-dock-open .mobile-dock-menu { grid-template-rows: 1fr; }
+.mobile-dock-open .mobile-dock-menu { grid-template-rows: 1fr; transition-duration: .3s; }
+/* The page behind dims with the menu and clears with it. */
+.dock-dim { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+.dock-dim.is-on { opacity: 1; pointer-events: auto; transition-duration: .3s; }
 .dock-menu-list { list-style: none; margin: 0; padding: 8px 20px 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
 .dock-menu-list a { display: flex; align-items: center; gap: 8px; padding: 14px 0; border-bottom: 1px solid rgb(243 227 194 / .1); font-size: 15px; font-weight: 600; color: #f3e3c2; }
 .dock-menu-list svg { color: #e0a43a; flex: none; }
 .dock-menu-social { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px 10px; }
 .dock-menu-social a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid rgb(224 164 58 / .45); border-radius: 999px; font-size: 13px; font-weight: 600; color: #f3e3c2; }
 
-/* 6. Search sheet slides up from the bottom. */
-.mobile-sheet-panel { animation: sheet-up .32s cubic-bezier(.2,.8,.2,1); }
+/* 6. Search sheet slides up from the bottom in 0.3 s, and back down when closed, faster (0.2 s, useLeave). */
+.mobile-sheet-panel { animation: sheet-up .3s cubic-bezier(.2,.8,.2,1); }
+.mobile-sheet-backdrop { animation: sheet-fade .3s ease; }
+.mobile-sheet.is-leaving .mobile-sheet-panel { animation: sheet-down .2s cubic-bezier(.2,.8,.2,1) forwards; }
+.mobile-sheet.is-leaving .mobile-sheet-backdrop { animation: sheet-fade-out .2s ease forwards; }
 @keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
+@keyframes sheet-fade { from { opacity: 0; } }
+@keyframes sheet-fade-out { to { opacity: 0; } }
 
 /* 4. Product grid slides in from the side when the filter changes by swiping. */
 .catalog-slide-next { animation: catalog-in-next .3s ease-out; }
@@ -53,8 +62,8 @@
 @keyframes catalog-in-prev { from { opacity: 0; transform: translateX(calc(var(--slide-dir, 1) * -40px)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .mobile-dock-menu, .dock-cell svg, .mobile-dock-shell, .mobile-dock-bar, .dock-item > svg, .dock-item > .dock-cell, .dock-item > span:last-child { transition: none; }
-  .dock-cell.is-filling svg, .mobile-sheet-panel, .catalog-slide-next, .catalog-slide-prev { animation: none; }
+  .mobile-dock-menu, .dock-dim, .dock-cell svg, .mobile-dock-shell, .mobile-dock-bar, .dock-item > svg, .dock-item > .dock-cell, .dock-item > span:last-child { transition: none; }
+  .dock-cell.is-filling svg, .mobile-sheet-panel, .mobile-sheet-backdrop, .mobile-sheet.is-leaving :is(.mobile-sheet-panel, .mobile-sheet-backdrop), .catalog-slide-next, .catalog-slide-prev { animation: none; }
 }
 
 /* On phones the bar replaces the old floating cart and social buttons, and the page ends above it. */
@@ -67,9 +76,10 @@
 .dock-order { position: relative; display: grid; }
 .dock-order > button { height: 100%; }
 .dock-order-actions { position: absolute; bottom: calc(100% + 12px); left: 50%; z-index: 2; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; width: max-content; transform: translateX(-50%); pointer-events: none; }
-.dock-order-actions li { opacity: 0; transform: translateY(10px) scale(.95); transition: opacity .18s, transform .28s cubic-bezier(.3,1.5,.5,1); }
+/* They grow up out of the button and fold back into it, faster than they came. */
+.dock-order-actions li { opacity: 0; transform: translateY(10px) scale(.95); transform-origin: 50% 100%; transition: opacity .12s, transform .2s cubic-bezier(.2,.8,.2,1); }
 .dock-order-actions.is-open { pointer-events: auto; }
-.dock-order-actions.is-open li { opacity: 1; transform: none; }
+.dock-order-actions.is-open li { opacity: 1; transform: none; transition: opacity .18s, transform .28s cubic-bezier(.3,1.5,.5,1); }
 .dock-order-actions.is-open li:nth-child(2) { transition-delay: .04s; }
 .dock-order-actions.is-open li:nth-child(1) { transition-delay: .08s; }
 .dock-order-actions a { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 14px; background: #fff7e8; color: #24160b; font-size: 14px; font-weight: 700; box-shadow: 0 6px 18px rgb(0 0 0 / .3); }

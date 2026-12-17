@@ -4,6 +4,11 @@ body { margin: 0; }
 header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem max(5vw, 1rem); background: #2d1b12; }
 header a { display: inline-flex; align-items: center; gap: .75rem; color: #f7db9c; font-size: 1.2rem; font-weight: 700; text-decoration: none; }
 header img { border-radius: 50%; }
+/* Back button beside the logo; the logo takes the free space so the cart stays at the far end. */
+header .back { flex: none; justify-content: center; width: 40px; height: 40px; gap: 0; border-radius: 50%; background: rgb(247 219 156 / .14); transition: background-color .2s ease, scale .15s ease; }
+header .back:active { scale: .9; }
+@media (hover: hover) { header .back:hover { background: rgb(247 219 156 / .26); } }
+header .back + a { margin-inline-end: auto; }
 header .to-cart { gap: .4rem; padding: .45rem .9rem; border-radius: 999px; background: #d99a2b; color: #241a0f; font-size: .95rem; }
 .to-cart span { min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: #2d1b12; color: #f7db9c; font-size: .8rem; text-align: center; }
 .to-cart span[hidden] { display: none; }
@@ -100,7 +105,7 @@ footer p { margin: .3rem 0; }
 /* The photo tapped in the shop grows into this page (cross-page view transition, where the browser supports it). */
 @view-transition { navigation: auto; }
 .jar-poster, .product-photo { view-transition-name: product-photo; }
-::view-transition-group(product-photo) { animation-duration: .45s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+::view-transition-group(product-photo) { animation-duration: .3s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
 
 /* Add to cart: spinner, then a check. */
 .buy button.is-busy { display: grid; place-items: center; min-height: 3.4rem; }

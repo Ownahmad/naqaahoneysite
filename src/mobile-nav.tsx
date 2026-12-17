@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Facebook, HelpCircle, Instagram, MapPin, MessageCircle, Phone, Search, ShoppingCart, Truck, X } from 'lucide-react';
 import { text, useI18n } from '@/i18n';
 import { productPath, productThumbnail, products, sizePrice, studioShots } from './products';
-import { buzz, CopyButton } from './button-effects';
+import { buzz, CopyButton, useLeave } from './button-effects';
 import './mobile-nav.css';
 
 type Localized = ReturnType<typeof text>;
@@ -15,7 +15,7 @@ const fold = (value: string) => value.toLowerCase()
   .replace(/(^|\s)ال/g, '$1')
   .replace(/\s+/g, ' ').trim();
 
-function SearchSheet({ close }: { close: () => void }) {
+function SearchSheet({ close, leaving }: { close: () => void; leaving: boolean }) {
   const { t, money, dir } = useI18n();
   const [query, setQuery] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -34,8 +34,8 @@ function SearchSheet({ close }: { close: () => void }) {
     });
   }, [query]);
   return (
-    <div dir={dir} className="mobile-sheet fixed inset-0 z-50 flex flex-col justify-end md:hidden" role="dialog" aria-modal="true" aria-label={t(text('ابحث عن منتج', 'Search products'))}>
-      <div className="absolute inset-0 bg-[rgb(20_12_4/.55)] backdrop-blur-sm" onClick={close} aria-hidden="true" />
+    <div dir={dir} className={`mobile-sheet fixed inset-0 z-50 flex flex-col justify-end md:hidden ${leaving ? 'is-leaving' : ''}`} role="dialog" aria-modal="true" aria-label={t(text('ابحث عن منتج', 'Search products'))} inert={leaving}>
+      <div className="mobile-sheet-backdrop absolute inset-0 bg-[rgb(20_12_4/.55)] backdrop-blur-sm" onClick={close} aria-hidden="true" />
       <div className="mobile-sheet-panel relative flex max-h-[80vh] flex-col rounded-t-3xl bg-[#fffaf0] text-[#3b2a17] shadow-2xl">
         <div className="flex-1 overflow-y-auto overscroll-contain p-3">
           {results.length === 0
@@ -71,6 +71,7 @@ export function MobileDock({ links, cartCount, cartBump, openCart, whatsappHref,
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [order, setOrder] = useState(false);
+  const searchSheet = useLeave(search);
   // 1. Shrinks while scrolling down to read, comes back the moment the visitor scrolls up.
   const [compact, setCompact] = useState(false);
   useEffect(() => {
@@ -99,8 +100,9 @@ export function MobileDock({ links, cartCount, cartBump, openCart, whatsappHref,
   const item = 'dock-item focus-ring';
   return (
     <>
-      {search && <SearchSheet close={() => setSearch(false)} />}
-      {(menu || order) && <div className="fixed inset-0 z-40 bg-[rgb(20_12_4/.5)] md:hidden" onClick={() => { setMenu(false); setOrder(false); }} aria-hidden="true" />}
+      {searchSheet.mounted && <SearchSheet close={() => setSearch(false)} leaving={searchSheet.leaving} />}
+      {/* The page dims with the menu and clears with it. */}
+      <div className={`dock-dim fixed inset-0 z-40 bg-[rgb(20_12_4/.5)] md:hidden ${menu || order ? 'is-on' : ''}`} onClick={() => { setMenu(false); setOrder(false); }} aria-hidden="true" />
       <div dir={dir} className={`mobile-dock fixed inset-x-0 bottom-0 z-40 md:hidden ${menu ? 'mobile-dock-open' : ''} ${compact && !menu && !order ? 'mobile-dock-compact' : ''}`}>
         <nav className="mobile-dock-shell" aria-label={t(text('تنقل سريع', 'Quick navigation'))}>
           {/* The menu opens upward out of the bar instead of covering the page. */}

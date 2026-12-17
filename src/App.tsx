@@ -129,6 +129,14 @@ function BrandMark({ large = false, header = false }: { large?: boolean; header?
   );
 }
 
+// Coming back from a product page, the browser shrinks its photo back into the card that still carries the name. Once
+// that is done the name comes off, so a later visit can't grow the photo out of the wrong card.
+window.addEventListener('pagereveal', event => {
+  const unname = () => document.querySelectorAll<HTMLElement>('.product-image-panel img').forEach(img => { img.style.viewTransitionName = ''; });
+  const transition = (event as Event & { viewTransition?: { finished: Promise<void> } }).viewTransition;
+  if (transition) transition.finished.then(unname, unname); else unname();
+});
+
 function ProductCard({ product, favorite, onFavorite, onAdd }: { product: Product; favorite: boolean; onFavorite: () => void; onAdd: (product: Product, key: string, price: number) => void }) {
   const { t, s, dir } = useI18n();
   const [quantityKey, setQuantityKey] = useState(() => product.quantities.find(item => item.key === 'half')?.key ?? product.quantities[0].key);
@@ -301,6 +309,7 @@ function Cart({ open, close, cart, update, remove, clear, checkout, restored }: 
     return () => { document.removeEventListener('keydown', handler); document.body.style.overflow = ''; };
   }, [open, close]);
   // 12. The drawer slides with a transition, so closing it half-way and opening again turns it around from where it is.
+  // It closes faster than it opens (0.2 s against 0.3 s, button-effects.css); the timer waits for the close to finish.
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -310,7 +319,7 @@ function Cart({ open, close, cart, update, remove, clear, checkout, restored }: 
       return () => cancelAnimationFrame(frame);
     }
     setShown(false);
-    const timer = window.setTimeout(() => setMounted(false), 380);
+    const timer = window.setTimeout(() => setMounted(false), 220);
     return () => window.clearTimeout(timer);
   }, [open]);
   if (!mounted) return null;
@@ -426,6 +435,29 @@ function Home() {
   useEffect(() => {
     // Came from a product page's "go to cart": open it once, then tidy the address bar.
     if (new URLSearchParams(window.location.search).get('cart') === 'open') window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+  }, []);
+  useEffect(() => {
+    // A link to a part of this page (/#products from a product page's back button or «المنتجات») opens there. The
+    // browser looks for that part before the app has drawn it, so the app goes there itself, and again once the opening
+    // screen and the pictures are in, unless the visitor has moved the page by then. Back, forward and reload are left
+    // to the browser, which puts the visitor where they were.
+    const id = window.location.hash.slice(1);
+    const how = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
+    if (!id || how === 'back_forward' || how === 'reload') return;
+    let moved = false;
+    const stop = () => { moved = true; };
+    const land = () => { if (!moved) document.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    const inputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+    const frame = window.requestAnimationFrame(land);
+    inputs.forEach(type => window.addEventListener(type, stop, { passive: true }));
+    window.addEventListener('load', land);
+    window.addEventListener('naqaa:splash-done', land);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      inputs.forEach(type => window.removeEventListener(type, stop));
+      window.removeEventListener('load', land);
+      window.removeEventListener('naqaa:splash-done', land);
+    };
   }, []);
   const [cartAnimation, setCartAnimation] = useState(0);
   const [checkoutOpen, setCheckoutOpen] = useState(false);

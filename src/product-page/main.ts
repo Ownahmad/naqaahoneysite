@@ -102,6 +102,21 @@ function setupAddButton() {
   });
 }
 
+/**
+ * Back button: someone who came from the shop goes back to the same spot there (and the photo shrinks back into its
+ * card). Someone who came straight from Google has no shop page behind them, so the link opens the products instead.
+ */
+function setupBack() {
+  const back = document.querySelector<HTMLAnchorElement>('[data-back]');
+  if (!back) return;
+  back.addEventListener('click', event => {
+    let fromShop = false;
+    try { fromShop = new URL(document.referrer).origin === location.origin; } catch { /* no referrer */ }
+    if (fromShop && history.length > 1) { event.preventDefault(); history.back(); }
+  });
+}
+
+setupBack();
 setupCart();
 setupAddButton();
 setupSpeedDial();

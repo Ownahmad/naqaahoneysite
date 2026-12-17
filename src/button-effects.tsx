@@ -152,6 +152,22 @@ export function usePill<T extends HTMLElement>(active: string, ...changes: unkno
   return [row, pill && <span className="tab-pill" aria-hidden="true" style={{ width: pill.w, height: pill.h, transform: `translate(${pill.x}px, ${pill.y}px)` }} />] as const;
 }
 
+/**
+ * 14. A sheet that closes the way it came, a little faster than it opened: it stays on screen while the closing
+ * animation plays, then goes. Uses a timer, not animationend, so reduced motion (no animation at all) still removes it.
+ * Opening again while it is closing turns it around.
+ */
+export function useLeave(open: boolean, ms = 200) {
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+  useEffect(() => {
+    if (open) return;
+    const timer = window.setTimeout(() => setMounted(false), reducedMotion() ? 0 : ms);
+    return () => window.clearTimeout(timer);
+  }, [open, ms]);
+  return { mounted: open || mounted, leaving: !open && mounted };
+}
+
 /** 05. Magnetic button: leans toward the mouse a little, then springs back. Mouse only, off for reduced motion. */
 export function useMagnetic<T extends HTMLElement>(strength = .3, max = 10) {
   const ref = useRef<T>(null);

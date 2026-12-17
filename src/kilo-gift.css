@@ -69,10 +69,15 @@
 .kg-done-more { display: flex; gap: 10px; width: 100%; }
 .kg-done-more button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; border-radius: 14px; border: 2px solid rgb(43 26 8 / .18); font-weight: 800; }
 
+/* Closing plays the opening backwards, faster (0.2 s; useLeave keeps the sheet on screen that long). */
+.kg-backdrop.is-leaving { animation: kg-fade-out .2s ease forwards; }
+.kg-backdrop.is-leaving .kg-sheet { animation: kg-down .2s cubic-bezier(.2, .8, .2, 1) forwards; }
 @keyframes kg-fade { from { opacity: 0; } }
+@keyframes kg-fade-out { to { opacity: 0; } }
 @keyframes kg-up { from { translate: 0 40px; opacity: 0; } }
+@keyframes kg-down { to { translate: 0 40px; opacity: 0; } }
 @keyframes kg-pop { from { scale: .3; } }
-@media (prefers-reduced-motion: reduce) { .kg-backdrop, .kg-sheet, .kg-done-icon { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .kg-backdrop, .kg-sheet, .kg-done-icon, .kg-backdrop.is-leaving, .kg-backdrop.is-leaving .kg-sheet { animation: none; } }
 
 /* The "order now" button on the offer tag. */
 .year-offer-order {
