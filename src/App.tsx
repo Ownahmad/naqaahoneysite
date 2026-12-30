@@ -17,13 +17,14 @@ import { Route, Switch } from 'wouter';
 import { MobileDock } from './mobile-nav';
 import { offerRunning, YearEndOffer } from './year-end-offer';
 import { HoneyStage } from './honey-stage';
+import { Honeycomb } from './honeycomb';
 import { HoneyBackdrop } from './honey-backdrop';
 import { KiloGift } from './kilo-gift';
 import { buzz, HoldToConfirm, SlideToConfirm, usePill, useTweenedNumber } from './button-effects';
 
 /** The most of one item a single order can hold (the server refuses more). */
 const MAX_QTY = 99;
-import { BUNDLE_KEY, bundles, orderLine, products, productPath, productThumbnail, sizePrice, studioShots, type Bundle, type FilterKey, type Product } from './products';
+import { BUNDLE_KEY, bundles, deliveryFee, FREE_DELIVERY_FROM, orderLine, products, productPath, productThumbnail, sizePrice, studioShots, type Bundle, type FilterKey, type Product } from './products';
 
 // The dashboard is its own bundle, so shoppers never download it.
 const AdminPage = lazy(() => import('./admin/admin'));
@@ -294,9 +295,15 @@ function AnimatedMoney({ value, className }: { value: number; className?: string
 }
 /** The title comes in word by word (whole words, so Arabic letters stay joined). */
 const heroWords = (line: string, start: number) => line.split(' ').map((word, index) => <span key={index}>{index > 0 && ' '}<span className="hero-word" style={{ '--w': start + index } as CSSProperties}>{word}</span></span>);
+/** «دينار»، «دينارين»، «5 دنانير»، «17 دينار»: the amount as people say it. */
+const dinars = (amount: number) => amount === 1 ? 'دينار' : amount === 2 ? 'دينارين' : `${amount} ${Number.isInteger(amount) && amount <= 10 ? 'دنانير' : 'دينار'}`;
+
 function Cart({ open, close, cart, update, remove, clear, checkout, restored }: { open: boolean; close: () => void; cart: CartItem[]; update: (id: string, delta: number) => void; remove: (id: string) => void; clear: () => void; checkout: () => void; restored: string | null }) {
   const { t, s, money, dir } = useI18n();
-  const total = cart.reduce((sum, item) => sum + (orderLine(item.productId, item.quantityKey)?.unitPrice ?? 0) * item.count, 0);
+  const goods = cart.reduce((sum, item) => sum + (orderLine(item.productId, item.quantityKey)?.unitPrice ?? 0) * item.count, 0);
+  // The city is chosen later, at the checkout, so the cart counts the fee and says who gets it free.
+  const fee = deliveryFee(null, cart.map(item => item.productId), goods);
+  const left = Math.round((FREE_DELIVERY_FROM - goods) * 100) / 100;
   // Year-end offer: one propolis for every kilo of honey in the cart, by weight (two halves or four 250 g jars count).
   const honeyKilos = cart.reduce((sum, item) => {
     const product = products.find(entry => entry.id === item.productId);
@@ -334,7 +341,7 @@ function Cart({ open, close, cart, update, remove, clear, checkout, restored }: 
             if (!line) return null;
             return <div key={item.id} className={`flex gap-3 rounded-xl border border-white/5 bg-[#141414] p-3 ${restored === item.id || restored === '*' ? 'cart-line-back' : ''}`}><img src={line.thumb} loading="lazy" decoding="async" alt={t(line.name)} className="h-20 w-20 rounded-lg bg-[#050505] object-contain p-2" /><div className="flex min-w-0 flex-1 flex-col justify-between"><div><h3 className="font-bold text-[#f2dfb3]">{t(line.name)}</h3><div className="text-xs text-[#d5a955]">{t(line.size)}</div></div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex items-center gap-2 rounded-lg bg-[#050505] px-2 py-1"><button onClick={() => update(item.id, -1)} aria-label={t(s.decrease)} className="cart-step"><Minus size={14} /></button><span>{item.count}</span><button onClick={() => update(item.id, 1)} aria-label={t(s.increase)} className="cart-step"><Plus size={14} /></button></div><strong className="text-[#efbd4f]"><AnimatedMoney value={line.unitPrice * item.count} /></strong><HoldToConfirm onConfirm={() => remove(item.id)} holdMs={650} className="hold-bin" label={t(s.remove)} hint={t(text('اضغط مطوّل للحذف', 'Press and hold to remove'))}><Trash2 size={16} /></HoldToConfirm></div></div></div>;
           })}</div>}</div>
-        {cart.length > 0 && <div className="border-t border-white/10 p-5">{gifts > 0 && <p className="cart-gift mb-4"><Gift size={18} aria-hidden="true" />{t(text(`هديتك: ${gifts} عكبر مع الطلب (عرض نهاية السنة)`, `Your gift: ${gifts} propolis with this order (year-end offer)`))}</p>}<div className="mb-4 flex items-center justify-between font-bold"><span>{t(s.total)}</span><AnimatedMoney value={total} className="font-display text-2xl text-[#efbd4f]" /></div><button type="button" onClick={checkout} data-testid="button-checkout" className="honey-button focus-ring flex w-full items-center justify-center gap-2 rounded-xl bg-[#d69b39] py-3.5 font-extrabold text-black">{t(text('إتمام الطلب', 'Checkout'))} <ShoppingCart size={18} /></button><div className="mt-3"><SlideToConfirm key={cart.length} dir={dir} label={t(text('اسحب لتفريغ السلة', 'Slide to empty the cart'))} onConfirm={clear} /></div></div>}
+        {cart.length > 0 && <div className="border-t border-white/10 p-5">{gifts > 0 && <p className="cart-gift mb-4"><Gift size={18} aria-hidden="true" />{t(text(`هديتك: ${gifts} عكبر مع الطلب (عرض نهاية السنة)`, `Your gift: ${gifts} propolis with this order (year-end offer)`))}</p>}<div className="cart-ship"><p className="cart-ship-row"><span>{t(text('التوصيل', 'Delivery'))}{fee > 0 && <> <small>{t(text('مجاني للزرقاء الجديدة', 'Free in New Zarqa'))}</small></>}</span><strong>{fee ? money(fee) : t(text('مجاني', 'Free'))}</strong></p>{fee > 0 && <><p className="cart-ship-left">{t(text(`ضايل ${dinars(left)} ويصير التوصيل مجاني`, `${money(left)} more and delivery is free`))}</p><span className="cart-ship-bar" aria-hidden="true"><i style={{ width: `${100 * goods / FREE_DELIVERY_FROM}%` }} /></span></>}</div><div className="mb-4 flex items-center justify-between font-bold"><span>{t(s.total)}</span><AnimatedMoney value={goods + fee} className="font-display text-2xl text-[#efbd4f]" /></div><button type="button" onClick={checkout} data-testid="button-checkout" className="honey-button focus-ring flex w-full items-center justify-center gap-2 rounded-xl bg-[#d69b39] py-3.5 font-extrabold text-black">{t(text('إتمام الطلب', 'Checkout'))} <ShoppingCart size={18} /></button><div className="mt-3"><SlideToConfirm key={cart.length} dir={dir} label={t(text('اسحب لتفريغ السلة', 'Slide to empty the cart'))} onConfirm={clear} /></div></div>}
       </aside>
     </div>
   );
@@ -570,7 +577,8 @@ function Home() {
             <ul className="hero-benefits">
               <li><span className="hero-tick"><Check size={14} strokeWidth={3} aria-hidden="true" /></span>{t(text('عسل طبيعي ١٠٠٪ من أجود الأنواع', '100% natural honey, carefully selected'))}</li>
               <li><span className="hero-tick"><Check size={14} strokeWidth={3} aria-hidden="true" /></span>{t(text('مفحوص بالمختبر ومختوم من نقابة النحالين', 'Lab tested and sealed by the beekeepers association'))}</li>
-              <li><span className="hero-tick"><Check size={14} strokeWidth={3} aria-hidden="true" /></span>{t(text('توصيل لكل محافظات الأردن', 'Delivery to every city in Jordan'))}</li>
+              <li><span className="hero-tick"><Check size={14} strokeWidth={3} aria-hidden="true" /></span>{t(text('توصيل لكل محافظات الأردن بدينارين', 'Delivery to every city in Jordan for 2 JOD'))}</li>
+              <li><span className="hero-tick"><Check size={14} strokeWidth={3} aria-hidden="true" /></span>{t(text('توصيل مجاني للزرقاء الجديدة، وللطلبات من 30 دينار وفوق', 'Free delivery in New Zarqa, and on orders of 30 JOD or more'))}</li>
             </ul>
             <p lang="ar" dir="rtl" className="hero-verse-line font-quran">﴿فِيهِ شِفَاءٌ لِلنَّاسِ﴾</p>
             {language === 'en' && <p className="-mt-1 text-sm italic text-[#e9d6a8]">{t(s.quranTranslation)}</p>}
@@ -591,6 +599,8 @@ function Home() {
           ].map(item => <a key={item.key} href="#products" onClick={() => setFilter(item.key)} data-testid={`link-quick-category-${item.key}`} className="quick-category focus-ring flex flex-col items-center gap-2 rounded-2xl border p-2.5 text-center text-xs font-bold transition-colors hover:-translate-y-0.5 sm:text-sm"><img src={item.image} alt="" decoding="async" fetchPriority="low" className="h-14 w-full rounded-lg object-contain" /><span>{t(item.label)}</span></a>)}
         </div>
       </nav>
+
+      <Honeycomb onAdd={addLine} />
 
       <Offers onAdd={bundle => addLine(bundle.id, BUNDLE_KEY)} />
 

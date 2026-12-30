@@ -1,7 +1,7 @@
 // Themes for the scene behind the home-page turntable (src/honey-backdrop.tsx): one per honey.
 // `image` is a generated, text-free scene in public/images/backdrops/<id>-1600.webp (wide screens), inspired by that
-// honey's own poster (citrus grove, sidr trees and honeycomb, arugula flowers, marar thistles). Phones get <id>-m.webp: the
-// picture's two halves stacked, so every plant shows on a narrow screen.
+// honey's own poster (citrus grove, sidr trees and honeycomb, arugula flowers, marar thistles; the eucalyptus is our own
+// 3D render). Phones get <id>-m.webp: the picture's two halves stacked, so every plant shows on a narrow screen.
 
 export type HoneyTheme = {
   glow: string;            // light behind the jar
@@ -16,6 +16,7 @@ export const THEMES: Record<string, HoneyTheme> = {
   sidr:                { glow: '#d8701c', deep: '#2a1406', image: true, particle: 'floret', pcol: ['#f2e08a', '#e6cf6a'] },
   jarjeer:             { glow: '#d6b85a', deep: '#1e1f0c', image: true, particle: 'petal',  pcol: ['#f3e9cf', '#e8dcb8'] },
   marar:               { glow: '#b06ac0', deep: '#140e14', image: true, particle: 'petal',  pcol: ['#c27ad8', '#a25cc4', '#e0b0ef'] },
+  kina:                { glow: '#d0602a', deep: '#22100a', image: true, particle: 'floret', pcol: ['#fff3d6', '#f3dca6'] },
   'black-seed':        { glow: '#7088c0', deep: '#10121c', image: true, particle: 'seed',   pcol: ['#120c08', '#1f1610'] },
   spring:              { glow: '#f0b42a', deep: '#33240a', image: true, particle: 'petal', pcol: ['#d6402e', '#f2c94c', '#9b6ad0'] },
   white:               { glow: '#f4ead0', deep: '#2e2a20', image: true, particle: 'sparkle', pcol: ['#fffaf0', '#f7e4b5'] },

@@ -1,0 +1,31 @@
+/* Honeycomb under the hero (src/honeycomb.tsx): the photo runs to the edges and melts into the dark honey brown of the
+   header and the bundle cards, so it reads as part of the shop front and not as one more card. */
+.comb { position: relative; display: grid; margin-top: 26px; background: #2d1b12; overflow: hidden; }
+.comb-photo { position: relative; display: block; }
+.comb-photo img { display: block; width: 100%; height: auto; }
+.comb-photo::after { content: ''; position: absolute; inset: 0 -1px -1px; pointer-events: none; background: linear-gradient(to top, #2d1b12 2px, rgb(45 27 18 / 0) 17%); }
+.comb-body { position: relative; display: grid; gap: 14px; margin-top: -14px; padding: 0 20px 30px; color: #fff7e8; }
+.comb-body h2 { margin: 0; font-size: 2.1rem; font-weight: 800; line-height: 1.25; }
+.comb .comb-body h2 a { color: #f3c25a; }
+.comb-body p { margin: -6px 0 2px; font-size: 1.05rem; line-height: 1.7; color: #ecd9b4; }
+.comb-sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.comb-sizes button { display: grid; gap: 1px; justify-items: center; padding: 10px 6px 11px; border: 1.5px solid rgb(255 243 220 / .26); border-radius: 12px; font-weight: 700; color: #ecd9b4; cursor: pointer; transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+.comb-sizes strong { font-size: 1.12rem; color: #fff7e8; }
+/* The chosen size is cream, so the cart button stays the only gold thing to press. */
+.storefront-light .comb .comb-sizes button[aria-pressed="true"] { background: #fff7e8; border-color: #fff7e8; color: #6b4a22; }
+.comb-sizes button[aria-pressed="true"] strong { color: #2d1b12; }
+.comb-add { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 15px 20px; border-radius: 12px; font-weight: 800; font-size: 1.05rem; }
+
+@media (min-width: 768px) {
+  .comb { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); margin-top: 34px; min-height: clamp(480px, 34vw, 660px); }
+  .comb-photo { order: 2; }
+  .comb-photo img { position: absolute; inset: 0; height: 100%; object-fit: cover; object-position: 50% 40%; }
+  .comb-photo::after { background: linear-gradient(to left, #2d1b12 2px, rgb(45 27 18 / 0) 11%); }
+  .comb[dir="ltr"] .comb-photo::after { background: linear-gradient(to right, #2d1b12 2px, rgb(45 27 18 / 0) 11%); }
+  .comb-body { align-content: center; gap: 18px; margin: 0; padding-block: 48px; padding-inline: max(40px, calc((100vw - 80rem) / 2 + 40px)) 24px; }
+  .comb-body h2 { font-size: clamp(2.6rem, 4.4vw, 3.6rem); }
+  .comb-body p { font-size: 1.2rem; }
+  .comb-sizes, .comb-add { max-width: 27rem; }
+}
+@media (hover: hover) { .comb-sizes button[aria-pressed="false"]:hover { border-color: rgb(243 194 90 / .8); } }
+@media (prefers-reduced-motion: reduce) { .comb-sizes button { transition: none; } }

@@ -12,8 +12,8 @@ import './honey-stage.css';
  * card in the products and highlights it (handled in App.tsx). Falls back to the flat shelf without WebGL.
  */
 const ITEMS = [
-  { id: 'sidr', scale: 1 }, { id: 'jarjeer', scale: 1 }, { id: 'marar', scale: 1 }, { id: 'black-seed', scale: 1 }, { id: 'spring', scale: 1 },
-  { id: 'white', scale: 1 }, { id: 'citrus', scale: 1 }, { id: 'coriander-parsley', scale: 0.9 }, { id: 'nuts', scale: 0.9 },
+  { id: 'sidr', scale: 1 }, { id: 'jarjeer', scale: 1 }, { id: 'marar', scale: 1 }, { id: 'kina', scale: 1 }, { id: 'black-seed', scale: 1 },
+  { id: 'spring', scale: 1 }, { id: 'white', scale: 1 }, { id: 'citrus', scale: 1 }, { id: 'coriander-parsley', scale: 0.9 }, { id: 'nuts', scale: 0.9 },
 ];
 const product = (id: string) => products.find(entry => entry.id === id)!;
 export const showProduct = (id: string) => window.dispatchEvent(new CustomEvent('naqaa:show-product', { detail: id }));

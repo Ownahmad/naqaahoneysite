@@ -84,8 +84,9 @@ async function createOrder({ request, env, ctx, url }: Ctx) {
     items.push({ id, key, name: line.name.ar, size: key === BUNDLE_KEY ? 'بكج' : line.size.ar, qty, price: line.unitPrice });
   }
   // The total includes delivery; what is above the items' sum is the delivery fee (that is how the pages show it).
-  const fee = mode === 'delivery' ? deliveryFee(city, items.map(i => i.id)) ?? 0 : 0;
-  const total = Math.round((items.reduce((s, i) => s + i.price * i.qty, 0) + fee) * 100) / 100;
+  const goods = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const fee = mode === 'delivery' ? deliveryFee(city, items.map(i => i.id), goods) : 0;
+  const total = Math.round((goods + fee) * 100) / 100;
 
   // Limits per number and per network, so nobody can flood the dashboard.
   const now = Date.now(), since = now - 10 * 60000;

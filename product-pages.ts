@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { OutputBundle } from 'rollup';
 import type { Plugin } from 'vite';
-import { products, productPath, sizePrice, studioShots, type Product } from './src/products';
+import { deliveryRule, products, productPath, sizePrice, studioShots, type Product } from './src/products';
 import { productDetails } from './src/product-details';
 import { articles, articlePath, type Article } from './src/articles';
 import { closeProducts, delivery, hours, longTexts, origins, pageMeta, returns, tested } from './src/seo';
@@ -150,6 +150,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
         </fieldset>
         <button type="submit">أضف للسلة</button>
         <p class="added" data-cart-status hidden role="status"><span data-cart-message></span> <a href="/?cart=open">اذهب للسلة وأكمل الطلب ←</a></p>
+        <p class="ship">${deliveryRule.ar}</p>
       </form>${benefits}${origin}${story}${close}${related}${original}
     </div>
   </main>
@@ -316,7 +317,7 @@ function renderLocal(kind: 'zarqa' | 'delivery') {
       <h2>المحافظات اللي بنوصلها</h2>
       <ul class="cities">${deliveryCities.map(city => `<li>${city}</li>`).join('')}</ul>
       <h2>أجرة التوصيل</h2>
-      <p>التوصيل مجاني للزرقاء الجديدة، ودينارين لجميع أنحاء المملكة، وعلى مدار الأسبوع.</p>
+      <p>${deliveryRule.ar} والتوصيل على مدار الأسبوع.</p>
       <h2>كيف تطلب؟</h2>
       <ol>
         <li>اختار المنتج والحجم من صفحة المنتج واضغط «أضف للسلة».</li>
@@ -338,7 +339,7 @@ const faq: [string, string][] = [
   ['كيف أطلب من عسل النقاء؟', 'اختار المنتج والحجم من الموقع واضغط «أضف للسلة»، وبعدين افتح السلة واختار توصيل أو استلام من المحل. بنتواصل معك على التلفون لتأكيد الطلب. وبتقدر تطلب كمان على الواتساب 0782307118.'],
   ['كيف بدفع؟', 'الدفع عند الاستلام: كاش لما يوصلك الطلب، أو لما تستلمه من المحل.'],
   ['لوين بتوصلوا؟', `بنوصل لكل محافظات الأردن: ${deliveryCities.join('، ')}.`],
-  ['كم أجرة التوصيل؟', 'التوصيل مجاني للزرقاء الجديدة، ودينارين لجميع أنحاء المملكة، وعلى مدار الأسبوع.'],
+  ['كم أجرة التوصيل؟', `${deliveryRule.ar} والتوصيل على مدار الأسبوع.`],
   ['بقدر أستلم من المحل؟', `أكيد. اختار «استلام من المحل» بالسلة وحدد اليوم والوقت اللي بناسبك، وتعال على محلنا في ${shop.city}، ${shop.street}.`],
   ['بقدر أتذوق العسل قبل ما أشتري؟', 'نعم، زورنا بالمحل وتذوّق الأنواع قبل ما تختار.'],
   ['كيف بعرف إنه عسلكم أصلي؟', 'عسلنا مفحوص مخبريًا، وعليه ختم نقابة النحالين الأردنيين ورمز QR للتتبع.'],

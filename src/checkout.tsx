@@ -5,7 +5,7 @@ import { api } from './api';
 import { SignIn, useAccount } from './account';
 import { Modal } from '@/components/modal';
 import { text, useI18n } from '@/i18n';
-import { deliveryFee, orderLine } from './products';
+import { deliveryFee, deliveryRule, orderLine } from './products';
 
 export type CartLine = { id: string; productId: string; quantityKey: string; count: number };
 
@@ -52,8 +52,9 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
 
   const lines = useMemo(() => cart.map(item => ({ item, line: orderLine(item.productId, item.quantityKey)! })).filter(entry => entry.line), [cart]);
   const toCity = addressId === 'new' ? city : addresses.find(a => a.id === addressId)?.city;
-  const fee = mode === 'delivery' ? deliveryFee(toCity, cart.map(item => item.productId)) : 0; // null: no city yet
-  const total = lines.reduce((sum, { item, line }) => sum + line.unitPrice * item.count, 0) + (fee ?? 0);
+  const goods = lines.reduce((sum, { item, line }) => sum + line.unitPrice * item.count, 0);
+  const fee = mode === 'delivery' ? deliveryFee(toCity, cart.map(item => item.productId), goods) : 0;
+  const total = goods + fee;
 
   const locate = () => {
     if (!navigator.geolocation) return setError(t(text('المتصفح ما بيدعم تحديد الموقع.', 'Your browser cannot share a location.')));
@@ -96,7 +97,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
       '',
       ...lines.map(({ item, line }) => `- ${line.name.ar} (${line.size.ar}) × ${item.count}`),
       '',
-      ...(fee ? [`التوصيل: ${fee} د.أ`] : []),
+      ...(mode === 'delivery' ? [`التوصيل: ${fee ? `${fee} د.أ` : 'مجاني'}`] : []),
       `المجموع: ${res.total} د.أ`,
       `${body.name} — ${body.phone}`,
       where,
@@ -193,11 +194,11 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
 
         <div className="nq-summary">
           {lines.map(({ item, line }) => <div key={item.id} className="nq-row"><span>{t(line.name)} <span className="nq-muted">({t(line.size)}) × {item.count}</span></span><span>{money(line.unitPrice * item.count)}</span></div>)}
-          {mode === 'delivery' && <div className="nq-row"><span>{t(text('التوصيل', 'Delivery'))}</span><span>{fee === null ? t(text('اختار المدينة', 'Choose a city')) : fee ? money(fee) : t(text('مجاني', 'Free'))}</span></div>}
+          {mode === 'delivery' && <div className="nq-row"><span>{t(text('التوصيل', 'Delivery'))}</span><span>{fee ? money(fee) : t(text('مجاني', 'Free'))}</span></div>}
           <div className="nq-row nq-total"><span>{t(text('المجموع', 'Total'))}</span><strong>{money(total)}</strong></div>
-          <p className="nq-muted">{mode === 'delivery' ? fee === null
-            ? t(text('الدفع عند الاستلام. التوصيل مجاني للزرقاء الجديدة، ودينارين لباقي المملكة (مش محسوبة بالمجموع لحد ما تختار المدينة).', 'Cash on delivery. Delivery is free in New Zarqa and 2 JOD anywhere else in Jordan (not in the total until you choose a city).'))
-            : t(text('الدفع عند الاستلام.', 'Cash on delivery.')) : t(text('الدفع بالمحل عند الاستلام.', 'Pay at the shop when you pick it up.'))}</p>
+          <p className="nq-muted">{mode === 'delivery'
+            ? <>{t(text('الدفع عند الاستلام.', 'Cash on delivery.'))}{fee > 0 && <> {t(deliveryRule)}</>}</>
+            : t(text('الدفع بالمحل عند الاستلام.', 'Pay at the shop when you pick it up.'))}</p>
         </div>
 
         {error && <p key={shakes} className="nq-error shake" role="alert">{error}</p>}

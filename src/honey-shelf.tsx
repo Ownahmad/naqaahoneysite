@@ -9,8 +9,8 @@ import './honey-shelf.css';
  * jar; then all the jars land on two shop shelves, with the propolis tagged "free" (the year-end offer: a propolis
  * with every kilo). Each jar on the shelf opens its product page. About 2.3 s in all; skipped for reduced motion.
  */
-const TOP = ['sidr', 'jarjeer', 'marar', 'black-seed', 'spring'];
-const BOTTOM = ['white', 'citrus', 'coriander-parsley', 'nuts'];
+const TOP = ['sidr', 'jarjeer', 'marar', 'kina', 'black-seed'];
+const BOTTOM = ['spring', 'white', 'citrus', 'coriander-parsley', 'nuts'];
 const PASS = [...TOP, ...BOTTOM];
 const STEP_MS = 170;
 const image = (id: string) => `/images/builder/${id}.webp`;

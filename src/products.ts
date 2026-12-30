@@ -25,6 +25,7 @@ export const products: Product[] = [
   { id: 'jarjeer', name: text('عسل الجرجير', 'Arugula Honey'), description: text("عسل متبلور من زهرة نبات الجرجير، متوفر بالكيلو ونصف الكيلو والوقية.", "Crystallized honey from arugula flowers, in 1 kg, 500 g and 250 g jars."), price: 26, image: '/images/arugula-honey-promo.jpg', category: 'honey', tone: text('متبلور', 'Crystallized'), quantities: [...honeySizes, { ...quantities.ounce, price: 7 }] },
   { id: 'sidr', name: text('عسل سدر بيشاور', 'Peshawar Sidr Honey'), description: text("عسل سدر بيشاور بطعم قوي، متوفر بالكيلو ونصف الكيلو والوقية.", "Bold-tasting Peshawar sidr honey in 1 kg, 500 g and 250 g jars."), price: 24, image: '/images/peshawar-sidr-honey-promo.jpg', category: 'honey', tone: text('داكن', 'Dark'), quantities: honeySizesWithOunce },
   { id: 'marar', name: text('عسل مرار', 'Marar Honey'), description: text("عسل مرار بمذاق بري فريد، متوفر بثلاثة أوزان.", "Marar honey with a distinctive wild taste, in three jar sizes."), price: 22, image: '/images/marar-honey-product.webp', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizesWithOunce },
+  { id: 'kina', name: text('عسل كينا', 'Eucalyptus Honey'), description: text("عسل طبيعي من أزهار شجر الكينا، لونه غامق مائل للحمرة، متوفر بالكيلو ونصف الكيلو.", "Natural honey from eucalyptus blossom, dark with a red tint, in 1 kg and 500 g jars."), price: 22, image: '/images/spin/kina-main.webp', category: 'honey', tone: text('داكن', 'Dark'), quantities: honeySizes },
   { id: 'black-seed', name: text('عسل حبة البركة', 'Black Seed Honey'), description: text("عسل داكن من نبات حبة البركة، المعروف بالقزحة، متوفر بثلاثة أوزان.", "Dark honey from the black seed plant, available in three jar sizes."), price: 12, image: '/images/black-seed-honey-promo.jpg', category: 'honey', tone: text('داكن', 'Dark'), quantities: honeySizesWithOunce },
   { id: 'spring', name: text('عسل أزهار الربيع', 'Spring Blossom Honey'), description: text("عسل ذهبي من رحيق أزهار الربيع الصحراوية، متوفر بالكيلو ونصف الكيلو.", "Golden honey from desert spring blossom nectar, in 1 kg and 500 g jars."), price: 22, image: '/images/spring-honey-product.webp', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizes },
   { id: 'white', name: text('عسل أبيض', 'White Honey'), description: text("عسل ناصع كالثلج، ناعم كالقشطة، بحلاوة هادئة تذوب في الفم.", "Snow-white honey with a creamy texture and a mellow sweetness that melts in the mouth."), price: 24, image: '/images/IMG-20260916-WA0010_1789507618319.jpg', category: 'honey', tone: text('فاتح', 'Light'), quantities: honeySizesWithOunce },
@@ -32,6 +33,8 @@ export const products: Product[] = [
   { id: 'coriander-parsley', name: text('عسل الكزبرة والبقدونس', 'Coriander & Parsley Honey'), description: text("عسل طبيعي من أزهار الكزبرة والبقدونس، متوفر بالكيلو ونصف الكيلو.", "Natural honey from coriander and parsley flowers, in 1 kg and 500 g jars."), price: 18, image: '/images/spin/coriander-parsley-main.webp', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: [quantities.kilo, quantities.half] },
   { id: 'nuts', name: text('عسل المكسرات', 'Honey with Nuts'), description: text("مزيج غني من العسل الطبيعي والمكسرات الفاخرة، متوفر بثلاثة أوزان.", "A rich blend of natural honey and premium nuts, available in three jar sizes."), price: 14, image: '/images/IMG-20260916-WA0004_1789507618408.jpg', category: 'honey', tone: text('داكن', 'Dark'), quantities: honeySizesWithOunce },
   { id: 'shoukayat', name: text('عسل الشوكيات', 'Thistle Honey'), description: text("عسل الشوكيات بطعم طبيعي وطابع بري قوي، متوفر بالكيلو ونصف الكيلو.", "Thistle honey with a bold, wild flavor, in 1 kg and 500 g jars."), price: 22, image: '/images/IMG-20260916-WA0018_1789507618445.jpg', category: 'honey', tone: text('ذهبي', 'Golden'), quantities: honeySizes },
+  // Kept out of the honey category: the year-end gift counts kilos of honey, and the comb is not part of it.
+  { id: 'honeycomb', name: text('شمع العسل', 'Honeycomb'), description: text('شهد العسل بشمعه، متوفر بـ 300 و400 و500 غرام.', 'Honey still in its comb, in 300 g, 400 g and 500 g boxes.'), price: 10, image: '/images/honeycomb.jpg', category: 'bee', tone: text('شهد', 'Comb'), quantities: [{ ...quantities.half, price: 10 }, { key: 'g400', label: text('400 g', '400 g'), grams: text('400 g', '400 g'), multiplier: .4, price: 8 }, { key: 'g300', label: text('300 g', '300 g'), grams: text('300 g', '300 g'), multiplier: .3, price: 6 }] },
   { id: 'royal-jelly', name: text('غذاء ملكات النحل', 'Royal Jelly'), description: text("غذاء ملكات النحل من عسل النقاء، في عبوة 10 غرامات.", "Pure Honey royal jelly in a 10 g jar."), price: 6, image: '/images/IMG-20260916-WA0009_1789507618253.jpg', category: 'bee', tone: text('١٠ غ', '10 g'), quantities: [q('jar', '١٠ غ', '10 g', 'عبوة', 'Jar')] },
   { id: 'soap-honey', name: text('صابونة عسل', 'Honey Soap'), description: text("صابونة عسل Bee Protectors لتنظيف البشرة بلطف وترطيبها.", "Bee Protectors honey soap for gentle cleansing and moisturizing."), price: 3, image: '/images/IMG-20260916-WA0012_1789507618229.jpg', category: 'bee', tone: text('قطعة', 'Piece'), quantities: [quantities.piece] },
   { id: 'soap-honey-pollen', name: text('صابونة العسل وحبوب اللقاح', 'Honey & Pollen Soap'), description: text("صابونة Bee Protectors بالعسل وحبوب اللقاح للعناية بالبشرة وترطيبها.", "Bee Protectors honey and pollen soap for skin care and moisturizing."), price: 3, image: '/images/IMG-20260916-WA0003_1789507618428.jpg', category: 'bee', tone: text('قطعة', 'Piece'), quantities: [quantities.piece] },
@@ -57,7 +60,7 @@ export const productThumbnail = (id: string) => `/catalog-thumbnails/${id}.webp`
 // Only the presence of a key matters; the `spin` values are leftovers from the old six-frame spin and are not read.
 // The 3D jar on product pages comes from public/models/ (models.json + <id>-wrap/-top.webp).
 export const studioShots: Record<string, { spin: boolean }> = {
-  sidr: { spin: true }, white: { spin: false }, citrus: { spin: true }, marar: { spin: true }, 'black-seed': { spin: true },
+  sidr: { spin: true }, white: { spin: false }, citrus: { spin: true }, marar: { spin: true }, kina: { spin: true }, 'black-seed': { spin: true },
   jarjeer: { spin: true }, spring: { spin: true }, 'propolis-liquid': { spin: true }, 'propolis-powder': { spin: true },
   pollen: { spin: true }, nuts: { spin: true }, 'royal-jelly': { spin: true }, 'coriander-parsley': { spin: true },
 };
@@ -71,15 +74,18 @@ export const bundles: Bundle[] = [
 export const BUNDLE_KEY = 'bundle';
 
 /**
- * Delivery in JOD: free in New Zarqa only, 2 JOD for the rest of Zarqa and any other city. The power bundle's price already includes delivery.
- * null while no city is chosen. Shared by the checkout and by the Worker, like the prices.
+ * Delivery in JOD: 2 anywhere in Jordan, free in New Zarqa (the only free area) and on orders of 30 JOD or more, counted
+ * before delivery. The power bundle's price already includes delivery. While no city is chosen the 2 JOD is counted, so the
+ * total a customer sees never goes up later. Shared by the cart, the checkout and the Worker, like the prices.
  */
 export const FREE_DELIVERY_CITY = 'الزرقاء الجديدة';
 export const DELIVERY_FEE = 2;
-export function deliveryFee(city: string | null | undefined, productIds: string[]): number | null {
-  if (productIds.includes('bundle-power')) return 0;
-  if (!city) return null;
-  return city === FREE_DELIVERY_CITY ? 0 : DELIVERY_FEE;
+export const FREE_DELIVERY_FROM = 30;
+/** The same rule in words, for the checkout and the pages. */
+export const deliveryRule = text('التوصيل دينارين لجميع أنحاء المملكة، ومجاني للزرقاء الجديدة وللطلبات من 30 دينار وفوق.', 'Delivery is 2 JOD anywhere in Jordan, and free in New Zarqa and on orders of 30 JOD or more.');
+export function deliveryFee(city: string | null | undefined, productIds: string[], goods: number): number {
+  if (productIds.includes('bundle-power') || city === FREE_DELIVERY_CITY) return 0;
+  return Math.round(goods * 100) >= FREE_DELIVERY_FROM * 100 ? 0 : DELIVERY_FEE;
 }
 
 /**

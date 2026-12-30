@@ -1,53 +1,44 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Facebook, HelpCircle, Instagram, MapPin, MessageCircle, Phone, Search, ShoppingCart, Truck, X } from 'lucide-react';
 import { text, useI18n } from '@/i18n';
-import { productPath, productThumbnail, products, sizePrice, studioShots } from './products';
+import { productPath, productThumbnail, sizePrice, studioShots, type Bundle } from './products';
+import { search as find } from './search';
 import { buzz, CopyButton, useLeave } from './button-effects';
 import './mobile-nav.css';
 
 type Localized = ReturnType<typeof text>;
 export type DockLink = { href: string; label: Localized; onSelect?: () => void };
 
-/** Arabic search folding: ignore harakat, alef forms, ta marbuta/ha and alef maqsura/ya, so "عسل السدر" finds "عسل سِدر". */
-const fold = (value: string) => value.toLowerCase()
-  .replace(/[ً-ٰٟـ]/g, '')
-  .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
-  .replace(/(^|\s)ال/g, '$1')
-  .replace(/\s+/g, ' ').trim();
-
 function SearchSheet({ close, leaving }: { close: () => void; leaving: boolean }) {
   const { t, money, dir } = useI18n();
   const [query, setQuery] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     input.current?.focus();
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey); document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [close]);
-  const results = useMemo(() => {
-    const words = fold(query).split(' ').filter(Boolean);
-    if (!words.length) return products;
-    return products.filter(product => {
-      const haystack = fold([product.name.ar, product.name.en, product.description.ar, product.description.en].join(' '));
-      return words.every(word => haystack.includes(word));
-    });
-  }, [query]);
+  // Never an empty sheet: what fits comes first, and when nothing does, the shelf itself (src/search.ts).
+  const { items, fit } = useMemo(() => find(query), [query]);
+  useEffect(() => { if (list.current) list.current.scrollTop = 0; }, [query]);
   return (
     <div dir={dir} className={`mobile-sheet fixed inset-0 z-50 flex flex-col justify-end md:hidden ${leaving ? 'is-leaving' : ''}`} role="dialog" aria-modal="true" aria-label={t(text('ابحث عن منتج', 'Search products'))} inert={leaving}>
       <div className="mobile-sheet-backdrop absolute inset-0 bg-[rgb(20_12_4/.55)] backdrop-blur-sm" onClick={close} aria-hidden="true" />
       <div className="mobile-sheet-panel relative flex max-h-[80vh] flex-col rounded-t-3xl bg-[#fffaf0] text-[#3b2a17] shadow-2xl">
-        <div className="flex-1 overflow-y-auto overscroll-contain p-3">
-          {results.length === 0
-            ? <p className="p-6 text-center text-sm text-[#7a6446]">{t(text('ما لقينا منتج بهالاسم. جرّب كلمة ثانية أو اسألنا على واتساب.', 'No product matches. Try another word or ask us on WhatsApp.'))}</p>
-            : <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">{results.map(product => {
-              const cheapest = Math.min(...product.quantities.map(item => sizePrice(product, item)));
-              return <li key={product.id}><a href={productPath(product.id)} className="focus-ring flex items-center gap-3 rounded-2xl bg-white p-2 shadow-sm active:scale-[.98]">
-                <img src={productThumbnail(product.id)} alt={t(product.name)} loading="lazy" decoding="async" className={`h-14 w-14 shrink-0 rounded-xl object-contain${studioShots[product.id] ? ' mix-blend-multiply' : ''}`} />
-                <span className="min-w-0 flex-1"><strong className="block truncate font-bold">{t(product.name)}</strong><span className="block truncate text-xs text-[#7a6446]">{t(product.description)}</span></span>
-                <span className="shrink-0 text-end text-sm font-extrabold text-[#9a6514]">{product.quantities.length > 1 && <small className="block text-[10px] font-bold text-[#7a6446]">{t(text('يبدأ من', 'from'))}</small>}{money(Number(cheapest.toFixed(2)))}</span>
-              </a></li>;
-            })}</ul>}
+        <div ref={list} className="flex-1 overflow-y-auto overscroll-contain p-3">
+          <p role="status" className={fit === 'exact' ? 'sr-only' : 'px-4 pb-4 pt-2 text-center text-sm text-[#7a6446]'}>{fit !== 'exact' && t(fit === 'near' ? text('هاي أقرب إشي للي كتبته:', 'The closest to what you typed:') : text('ما لقينا منتج بهالاسم. جرّب كلمة ثانية أو اسألنا على واتساب.', 'No product matches. Try another word or ask us on WhatsApp.'))}</p>
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">{items.map(item => {
+            // Bundles have no page of their own: they open the offers on this page.
+            const product = 'quantities' in item ? item : null;
+            const price = product ? Math.min(...product.quantities.map(size => sizePrice(product, size))) : (item as Bundle).price;
+            return <li key={item.id}><a href={product ? productPath(item.id) : '#offers'} onClick={product ? undefined : close} className="focus-ring flex items-center gap-3 rounded-2xl bg-white p-2 shadow-sm active:scale-[.98]">
+              <img src={product ? productThumbnail(item.id) : item.image} alt={t(item.name)} loading="lazy" decoding="async" className={`h-14 w-14 shrink-0 rounded-xl object-contain${studioShots[item.id] ? ' mix-blend-multiply' : ''}`} />
+              <span className="min-w-0 flex-1"><strong className="block truncate font-bold">{t(item.name)}</strong><span className="block truncate text-xs text-[#7a6446]">{t(item.description)}</span></span>
+              <span className="shrink-0 text-end text-sm font-extrabold text-[#9a6514]">{product && product.quantities.length > 1 && <small className="block text-[10px] font-bold text-[#7a6446]">{t(text('يبدأ من', 'from'))}</small>}{money(Number(price.toFixed(2)))}</span>
+            </a></li>;
+          })}</ul>
         </div>
         {/* The search field sits at the bottom, right under the thumb. */}
         <div className="flex items-center gap-2 border-t border-[#ead9b8] p-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))]">

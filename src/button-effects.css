@@ -140,6 +140,14 @@
   .cart-line-back { animation: none; }
 }
 
+/* Delivery in the cart: what it costs, and how far the order is from free delivery. */
+.cart-ship { display: grid; gap: 7px; margin-bottom: 12px; font-size: .9rem; color: #2d1b12; }
+.cart-ship-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; font-weight: 700; }
+.cart-ship-row small { margin-inline-start: 4px; font-size: .8rem; font-weight: 500; color: #6b5140; }
+.cart-ship-left { margin: 0; color: #865309; font-weight: 700; }
+.cart-ship-bar { display: block; height: 5px; border-radius: 5px; background: #ecdcc0; overflow: hidden; }
+.cart-ship-bar i { display: block; height: 100%; border-radius: inherit; background: #d99a2b; transition: width .45s cubic-bezier(.2, .8, .2, 1); }
+
 /* 12. Cart drawer slides in and out with transitions, so it can turn around mid-way. It opens in 0.3 s and closes
    faster, in 0.2 s (a transition takes the timing of the state it goes to, so the open state carries the longer one). */
 .cart-drawer-backdrop { opacity: 0; transition: opacity .2s ease; }
@@ -167,6 +175,6 @@
 .catalog-sort select { background: var(--store-paper, #fff); border-color: rgb(214 155 57 / .45); color: var(--store-brown, #3b2a17); }
 
 @media (prefers-reduced-motion: reduce) {
-  .cart-drawer-backdrop, .cart-drawer-panel { transition: none; }
+  .cart-drawer-backdrop, .cart-drawer-panel, .cart-ship-bar i { transition: none; }
   .naqaa-dragging .floating-cart { animation: none; }
 }

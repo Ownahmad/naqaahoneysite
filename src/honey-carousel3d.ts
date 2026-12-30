@@ -118,7 +118,10 @@ function buildJar(model: Model, wrap: Texture, top: Texture | null, anisotropy: 
 export async function mountCarousel(
   stage: HTMLElement, items: CarouselItem[], onFront: (index: number) => void, onSelect: (index: number) => void,
 ): Promise<Carousel | null> {
-  const models: Record<string, Model> = await fetch('/models/models.json').then(response => response.json());
+  // A returning visitor's browser may still hold a list from before a honey was added: then it is asked for afresh.
+  const list = (cache: RequestCache): Promise<Record<string, Model>> => fetch('/models/models.json', { cache }).then(response => response.json());
+  let models = await list('default');
+  if (items.some(({ id }) => !models[id])) models = await list('reload');
   if (!stage.isConnected) return null;
   const canvas = document.createElement('canvas');
   canvas.className = 'hc-canvas';

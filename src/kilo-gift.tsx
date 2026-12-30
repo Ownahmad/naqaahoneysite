@@ -126,7 +126,7 @@ export function KiloGift({ open, close, addLines, checkout, openCart, startWith 
             </div>
 
             <div className="kg-foot">
-              <span className="kg-total">{t(text('المجموع', 'Total'))} <b>{money(total)}</b></span>
+              <span className="kg-total"><span>{t(text('المجموع', 'Total'))} <small>{t(text('بدون التوصيل', 'before delivery'))}</small></span> <b>{money(total)}</b></span>
               <button type="button" className="kg-cta kg-gift focus-ring" disabled={!ready} onClick={confirm}>
                 <Gift size={22} aria-hidden="true" />{t(text('احصل على الهدية', 'Get the gift'))}
               </button>

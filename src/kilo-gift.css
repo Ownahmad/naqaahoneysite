@@ -52,6 +52,7 @@
 @media (min-width: 700px) { .kg-foot { bottom: -22px; margin-inline: -26px; padding-inline: 26px; } }
 .kg-total { display: flex; justify-content: space-between; font-weight: 700; }
 .kg-total b { font-size: 1.2rem; }
+.kg-total small { font-weight: 500; color: #85633a; }
 .kg-hint { text-align: center; color: #85633a; font-weight: 700; }
 .kg-cta {
   display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 58px; border-radius: 16px;

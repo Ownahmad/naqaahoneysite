@@ -22,14 +22,14 @@
 @keyframes hs-pop { from { opacity: 0; transform: translateY(14px) scale(.9); } }
 .is-shelf .hs-pass { opacity: 0; pointer-events: none; }
 
-/* The shelves: two wooden boards like the shop's, five jars on top, four and the free propolis below. */
+/* The shelves: two wooden boards like the shop's, five jars on top, five and the free propolis below. */
 .hs-shelves { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr 1fr; }
 .hs-row { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding-bottom: 12px; }
 .hs-row::after { content: ''; position: absolute; z-index: -1; left: -24px; right: -24px; bottom: 0; height: 12px; background: linear-gradient(#8a5a2b 0 4px, #5d3a17 4px); box-shadow: 0 8px 14px rgb(0 0 0 / .45); }
 .hs-item { position: relative; display: block; border-radius: 8px; transition: transform .2s ease; }
 .hs-item:hover { transform: translateY(-4px); }
-.hs-item img { display: block; height: 112px; width: auto; filter: drop-shadow(0 4px 3px rgb(0 0 0 / .45)); }
-.hs-gift img { height: 72px; }
+.hs-item img { display: block; height: min(112px, 25vw); width: auto; filter: drop-shadow(0 4px 3px rgb(0 0 0 / .45)); }
+.hs-gift img { height: min(72px, 16vw); }
 .hs-gift .gift-tag { top: -30px; inset-inline-end: 4px; }
 .is-pass .hs-item, .is-pass .hs-row::after { opacity: 0; }
 .hs-row::after { transition: opacity .3s ease; }
@@ -50,6 +50,6 @@
   .honey-shelf { grid-column: 2; grid-row: 1 / span 2; height: 480px; }
   .shelf-aside { grid-column: 1; grid-row: 2; align-self: start; }
   .hs-pass-jar { height: 380px; }
-  .hs-item img { height: 190px; }
-  .hs-gift img { height: 120px; }
+  .hs-item img { height: clamp(150px, 13vw, 190px); }
+  .hs-gift img { height: clamp(95px, 8.2vw, 120px); }
 }

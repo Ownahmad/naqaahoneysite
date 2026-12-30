@@ -1,5 +1,6 @@
 // Titles, descriptions and long product texts for Google, from the owner's plan (naqaa-seo-plan.md, 12 Dec 2026).
 // {kilo}, {half} and {ounce} are filled with the product's current prices, so the texts never show an old price.
+import { DELIVERY_FEE } from './products';
 
 /** Page address → its title and its description in Google's results. Pages not listed keep their own. */
 export const pageMeta: Record<string, { title: string; description: string }> = {
@@ -35,6 +36,10 @@ export const pageMeta: Record<string, { title: string; description: string }> = 
     title: 'عسل المرار الطبيعي - سعره وفوائده - عسل النقاء',
     description: 'عسل مرار بري بطعم مميز ومُر خفيف، متوفر بالكيلو والنص والوقية. اطلبه من عسل النقاء مع توصيل لكل الأردن.',
   },
+  '/products/kina/': {
+    title: 'عسل الكينا الطبيعي - سعره بالأردن - عسل النقاء',
+    description: 'عسل كينا طبيعي من أزهار شجر الكينا، لونه غامق مايل للأحمر، متوفر بالكيلو والنص. اعرف سعره واطلبه من عسل النقاء مع توصيل لكل الأردن.',
+  },
   '/products/black-seed/': {
     title: 'عسل حبة البركة - سعره وفوائده - عسل النقاء',
     description: 'عسل حبة البركة الطبيعي من عسل النقاء، طعمه قوي ومحبوب بالشتا. اعرف سعره بالكيلو واطلبه مع توصيل لكل محافظات الأردن.',
@@ -58,6 +63,10 @@ export const pageMeta: Record<string, { title: string; description: string }> = 
   '/products/nuts/': {
     title: 'عسل بالمكسرات - سعره - عسل النقاء',
     description: 'عسل طبيعي مع مكسرات، فطور وسناك صحي للعيلة. اعرف سعره واطلبه من عسل النقاء مع توصيل لكل الأردن.',
+  },
+  '/products/honeycomb/': {
+    title: 'شمع العسل (شهد العسل) وسعره بالأردن - عسل النقاء',
+    description: 'شمع عسل طبيعي، أو شهد العسل بشمعه، متوفر بـ 300 و400 و500 غرام. اعرف سعره واطلبه من عسل النقاء مع توصيل لكل الأردن.',
   },
   '/products/royal-jelly/': {
     title: 'غذاء ملكات النحل الطبيعي في الأردن - عسل النقاء',
@@ -172,6 +181,7 @@ export const closeProducts: Record<string, string[]> = {
   citrus: ['spring', 'white'],
   'black-seed': ['propolis-powder', 'sidr'],
   marar: ['sidr', 'jarjeer'],
+  kina: ['sidr', 'marar'],
 };
 
 /** Opening hours. On Friday the shop opens after the noon prayer; Google needs a clock time, so 13:00 stands for it. */
@@ -193,8 +203,8 @@ export const origins: Record<string, string> = {
 export const tested = 'مفحوص من الجمعية العلمية الملكية عن طريق نقابة النحالين الأردنيين، ومختوم بختم QR وعليه ميزة التتبع الإلكتروني.';
 
 // Delivery and returns as Google reads them in the product data; shoppers see them in Google's results.
-/** 2 JOD anywhere in Jordan, every day of the week (free inside New Zarqa, which Google's data cannot single out). */
-export const delivery = { price: 2 };
+/** 2 JOD anywhere in Jordan, every day of the week. The free cases (New Zarqa, and orders of 30 JOD or more) belong to the area and the whole order, not to one product's data. */
+export const delivery = { price: DELIVERY_FEE };
 // Left out until the owner decides the return policy.
 /** days: 0 = no returns. */
 export const returns: { days: number; free: boolean } | null = null as { days: number; free: boolean } | null;
