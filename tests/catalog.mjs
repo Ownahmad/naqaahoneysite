@@ -50,6 +50,9 @@ test('every size has the same SKU, URL and price in the feeds, catalog and produ
     assert.equal(row[0], record.item_id);
     assert.equal(row[5], record.price);
     assert.equal(row[6], record.url);
+    const metaImage = meta[i].match(/https:\/\/[^"]+\.(?:jpe?g|png)"/)?.[0].slice(0, -1);
+    assert(metaImage && existsSync('dist' + new URL(metaImage).pathname), meta[i]);
+    row[7] = metaImage;
     assert.equal(meta[i], row.map(v => '"' + v.replaceAll('"','""') + '"').join(','));
   }
   assert.deepEqual(pages, new Set(sitemap.filter(href => href.startsWith(origin + '/products/') && href !== origin + '/products/')));

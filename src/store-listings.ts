@@ -35,6 +35,9 @@ export const groups = [
 export const listingPhoto = (p: Product) => studioShots[p.id] ? `/images/spin/${p.id}-main.webp`
   : p.id === 'bundle-winter' ? '/images/winter-bundle.webp' : p.image;
 
+/** Meta's catalog takes only JPEG or PNG pictures of at least 500 x 500, so its file points to copies in /images/feed/. */
+const metaPhoto = (p: Product) => p.id === 'dermoder-sunscreen' || listingPhoto(p).endsWith('.webp') ? `/images/feed/${p.id}.jpg` : listingPhoto(p);
+
 export function choices(p: Product) {
   const multiple = p.quantities.length > 1;
   const url = site + productPath(p.id);
@@ -63,10 +66,12 @@ export function catalogFiles() {
   const headers = ['id', 'title', 'description', 'availability', 'condition', 'price', 'link', 'image_link', 'brand', 'item_group_id', 'size'];
   const rows = items.map(v => [v.item_id, v.title, v.description, 'in stock', v.condition, v.price, v.url,
     v.image_url, v.brand, v.group_id ?? '', v.variant_dict?.size ?? '']);
+  const metaPhotos = listings.flatMap(p => choices(p).map(() => site + metaPhoto(p)));
+  const metaRows = rows.map((row, i) => row.map((value, column) => headers[column] === 'image_link' ? metaPhotos[i] : value));
   const quote = (s: string) => '"' + s.replace(/"/g, '""') + '"';
   return {
     'products.jsonl': items.map(v => JSON.stringify(v)).join('\n') + '\n',
-    'meta.csv': [headers, ...rows].map(row => row.map(quote).join(',')).join('\r\n') + '\r\n',
+    'meta.csv': [headers, ...metaRows].map(row => row.map(quote).join(',')).join('\r\n') + '\r\n',
     'merchant.tsv': [headers, ...rows].map(row => row.map(s => s.replace(/[\t\r\n]/g, ' ')).join('\t')).join('\n') + '\n',
   };
 }
