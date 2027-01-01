@@ -7,7 +7,8 @@ import { productDetails } from './src/product-details';
 import { articles, articlePath, type Article, type ArticleLink, type ArticleSection } from './src/articles';
 import { closeProducts, delivery, hours, longTexts, origins, pageMeta, returns, tested } from './src/seo';
 
-const site = 'https://honeynaqaa.com';
+import { brandOf, catalogFiles, choices, facebookPage, groups, isBundle, listingPhoto, listings, reviewLink, shopName, site } from './src/store-listings';
+
 const phone = '0782307118';
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -21,45 +22,46 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
   const url = site + productPath(product.id);
   const details = productDetails[product.id];
   const shot = studioShots[product.id];
-  const photo = shot ? `/images/spin/${product.id}-main.webp` : largeImage(product.image);
-  const image = site + (shot ? photo : product.image);
+  const photo = isBundle(product) ? product.image : shot ? listingPhoto(product) : largeImage(product.image);
+  const image = site + listingPhoto(product);
   const name = escapeHtml(product.name.ar);
   const meta = pageMeta[productPath(product.id)];
-  const title = meta ? escapeHtml(meta.title) : details ? `${name} | فوائده وسعره | عسل النقاء` : `${name} | عسل النقاء`;
-  const summary = details ? `${product.description.ar} ${details.benefits.join('، ')}.` : product.description.ar;
-  const description = escapeHtml(meta?.description ?? summary);
+  const brand = brandOf(product);
+  const options = choices(product);
+  const defaultChoice = options.find(option => option.key === 'half') ?? options[0];
+  const prices = options.map(o => o.price);
+  const priceText = prices.length > 1 ? `من ${Math.min(...prices)} إلى ${Math.max(...prices)} د.أ حسب الوزن` : `${prices[0]} د.أ`;
+  const title = escapeHtml(meta?.title ?? `${product.name.ar}${brand !== shopName && !product.name.ar.includes(brand) ? ' ' + brand : ''} في الأردن | عسل النقاء`);
+  const description = escapeHtml(`${product.description.ar} ${priceText}. اطلب من عسل النقاء مع التوصيل لكل الأردن أو الاستلام من الزرقاء الجديدة.`);
   // The long text's prices are the product's own, so they can never disagree with the size buttons.
   const priceOf = (key: string) => { const size = product.quantities.find(quantity => quantity.key === key); if (!size) throw new Error(`${product.id} has no size "${key}" for its long text.`); return String(sizePrice(product, size)); };
   const fill = (value: string) => escapeHtml(value.replace(/\{(\w+)\}/g, (_, key: string) => priceOf(key)));
   const long = longTexts[product.id];
-  const options = product.quantities.map(quantity => ({
-    key: quantity.key,
-    label: quantity.grams.ar === quantity.label.ar ? quantity.label.ar : `${quantity.label.ar} (${quantity.grams.ar})`,
-    price: sizePrice(product, quantity),
-  }));
-  const defaultKey = product.quantities.find(quantity => quantity.key === 'half')?.key ?? product.quantities[0].key;
+  const defaultKey = defaultChoice.key;
+  const shared = {
+    description: product.description.ar,
+    image: [...new Set([image, site + product.image])].filter(path => !path.endsWith('.svg')),
+    brand: { '@type': 'Brand', name: brand },
+  };
+  const item = (variant: typeof defaultChoice) => ({
+    '@type': 'Product', '@id': variant.url + '#product',
+    ...shared, name: variant.title, alternateName: product.name.en,
+    sku: variant.sku, url: variant.url,
+    ...(options.length > 1 ? { size: variant.size } : {}),
+    offers: {
+      '@type': 'Offer', url: variant.url, price: variant.price, priceCurrency: 'JOD',
+      availability: 'https://schema.org/InStock', itemCondition: 'https://schema.org/NewCondition',
+      seller: { '@type': 'Store', '@id': `${site}/#store`, name: shopName },
+      ...offerPolicies(product),
+    },
+  });
   const structuredData = {
     '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: product.name.ar,
-    alternateName: product.name.en,
-    description: long && 'text' in long[0] ? long[0].text : details ? `${details.about} ${details.benefits.join('، ')}.` : product.description.ar,
-    image: [image, site + product.image],
-    sku: product.id,
-    url,
-    brand: { '@type': 'Brand', name: 'عسل النقاء' },
-    ...(details ? { keywords: details.keywords.join('، ') } : {}),
-    offers: options.map(option => ({
-      '@type': 'Offer',
-      name: option.label,
-      price: option.price,
-      priceCurrency: 'JOD',
-      availability: 'https://schema.org/InStock',
-      itemCondition: 'https://schema.org/NewCondition',
-      url,
-      seller: { '@type': 'Store', '@id': `${site}/#store`, name: 'عسل النقاء' },
-      ...offerPolicies(),
-    })),
+    ...(options.length === 1 ? item(defaultChoice) : {
+      '@type': 'ProductGroup', '@id': url + '#group', url, name: product.name.ar,
+      alternateName: product.name.en, ...shared, productGroupID: product.id,
+      variesBy: ['https://schema.org/size'], hasVariant: options.map(item),
+    }),
   };
   const sizes = options.map(option => `<label class="size"><input type="radio" name="size" value="${escapeHtml(option.key)}" data-label="${escapeHtml(option.label)}"${option.key === defaultKey ? ' checked' : ''}><span><bdi>${escapeHtml(option.label)}</bdi><strong><bdi>${option.price}</bdi> د.أ</strong></span></label>`).join('\n          ');
   const modelJson = model ? JSON.stringify({
@@ -121,13 +123,22 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
   <link rel="canonical" href="${url}">
   <link rel="icon" href="/favicon.ico">
   <link rel="preload" as="image" href="${photo}">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta property="og:site_name" content="عسل النقاء">
   <meta property="og:type" content="product">
-  <meta property="og:title" content="${title}">
+  <meta property="og:image:alt" content="${name} من عسل النقاء">
+  ${options.length === 1 ? `<meta property="product:retailer_item_id" content="${defaultChoice.sku}">
+  <meta property="product:price:amount" content="${defaultChoice.price.toFixed(2)}">
+  <meta property="product:price:currency" content="JOD">` : ''}
+  <meta property="product:brand" content="${escapeHtml(brand)}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:title" content="${name} | عسل النقاء">
   <meta property="og:description" content="${description}">
   <meta property="og:image" content="${image}">
   <meta property="og:url" content="${url}">
   <meta property="og:locale" content="ar_JO">
-  <script type="application/ld+json">${JSON.stringify(structuredData).replace(/</g, '\\u003c')}</script>
+  ${jsonLd(structuredData)}
+  ${jsonLd(breadcrumbs([{ name: 'المنتجات', url: site + '/products/' }, { name: product.name.ar, url }]))}
   <link rel="stylesheet" href="/product-page.css">
   <script type="module" src="${script}"></script>${model ? viewerFiles.map(file => `\n  <link rel="modulepreload" href="${file}">`).join('') + `\n  <link rel="preload" as="image" href="/models/lite/${product.id}-wrap.webp" crossorigin>` : ''}
 </head>
@@ -140,24 +151,25 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
   <main>
     ${viewer}
     <div class="info">
-      <nav aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / <a href="/#products">المنتجات</a></nav>
+      <nav aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / <a href="/products/">المنتجات</a> / ${name}</nav>
       <h1>${name}</h1>
+      <p class="product-alias"><bdi dir="ltr" lang="en">${escapeHtml(product.name.en)}</bdi>${brand !== shopName ? ` · <bdi>${escapeHtml(brand)}</bdi>` : ''}</p>
       ${details ? `<p class="tagline">${escapeHtml(details.tagline)}</p>` : ''}
       <p>${escapeHtml(product.description.ar)}</p>
       <form class="buy" data-add-to-cart data-product="${escapeHtml(product.id)}">
         <fieldset>
-          <legend>اختر الحجم</legend>
+          <legend>${options.length === 1 ? 'السعر' : 'اختر الحجم'}</legend>
           ${sizes}
         </fieldset>
         <button type="submit">أضف للسلة</button>
         <p class="added" data-cart-status hidden role="status"><span data-cart-message></span> <a href="/?cart=open">اذهب للسلة وأكمل الطلب ←</a></p>
-        <p class="ship">${deliveryRule.ar}</p>
+        <p class="ship">${product.id === 'bundle-power' ? 'التوصيل مشمول بسعر البكج لكل الأردن.' : deliveryRule.ar} <a href="/delivery/">تفاصيل التوصيل</a> · <a href="/zarqa/">الاستلام من الزرقاء</a></p>
       </form>${benefits}${origin}${story}${close}${related}${original}
     </div>
   </main>
   <footer>
     <p><strong>عسل النقاء</strong>، محل عسل أردني. للتواصل والاستفسار: <a href="tel:+962${phone.slice(1)}" dir="ltr">${phone}</a></p>
-    <p><a href="/#products">تصفّح كل المنتجات</a> · <a href="/articles/">مقالات عن العسل ومنتجات النحل</a></p>
+    <p><a href="/products/">كل المنتجات والأسعار</a> · <a href="/zarqa/">محلنا في الزرقاء</a> · <a href="/delivery/">التوصيل في الأردن</a> · <a href="/faq/">أسئلة شائعة</a> · <a href="/articles/">مقالات عن العسل ومنتجات النحل</a></p>
   </footer>
   <div class="speed-dial" data-speed-dial>
     <ul class="speed-actions" id="speed-actions" hidden>
@@ -183,11 +195,13 @@ function articleShell({ title, description, url, keywords, image, head = '', bod
   ${keywords ? `<meta name="keywords" content="${escapeHtml(keywords.join('، '))}">` : ''}
   <link rel="canonical" href="${url}">
   <link rel="icon" href="/favicon.ico">
-  <meta property="og:type" content="article">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta property="og:site_name" content="عسل النقاء">
+  <meta property="og:type" content="${url.startsWith(site + '/articles/') && url !== site + '/articles/' ? 'article' : 'website'}">
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${url}">
-  <meta property="og:image" content="${image ?? `${site}/images/brand-logo.webp`}">
+  <meta property="og:image" content="${image ?? `${site}/storefront-preview.jpg`}">
   ${image ? '<meta name="twitter:card" content="summary_large_image">' : ''}
   <meta property="og:locale" content="ar_JO">
   ${head}
@@ -201,7 +215,7 @@ function articleShell({ title, description, url, keywords, image, head = '', bod
   ${body}
   <footer>
     <p><strong>عسل النقاء</strong>، محل عسل أردني. للتواصل والاستفسار: <a href="tel:+962${phone.slice(1)}" dir="ltr">${phone}</a></p>
-    <p><a href="/#products">تصفّح كل المنتجات</a> · <a href="/articles/">كل المقالات</a></p>
+    <p><a href="/products/">كل المنتجات والأسعار</a> · <a href="/zarqa/">محلنا في الزرقاء</a> · <a href="/delivery/">التوصيل في الأردن</a> · <a href="/faq/">أسئلة شائعة</a> · <a href="/articles/">كل المقالات</a></p>
   </footer>
 </body>
 </html>`;
@@ -217,16 +231,16 @@ const shop = {
   lat: 32.0948261,
   lng: 36.0872206,
   map: 'https://maps.app.goo.gl/8Sp9F1bWEX5653xN8',
-  sameAs: ['https://www.instagram.com/thepurehoney83', 'https://www.facebook.com/share/19YSRMvwz3/', 'https://maps.app.goo.gl/8Sp9F1bWEX5653xN8'],
+  sameAs: ['https://www.instagram.com/thepurehoney83', facebookPage, 'https://maps.app.goo.gl/8Sp9F1bWEX5653xN8'],
 };
 // Governorates the checkout delivers to (worker/util.ts CITIES).
 const deliveryCities = ['عمّان', 'الزرقاء', 'إربد', 'السلط', 'المفرق', 'جرش', 'عجلون', 'مأدبا', 'الكرك', 'الطفيلة', 'معان', 'العقبة'];
 
 /** Delivery and returns on every offer, once the owner's real numbers are in src/seo.ts. */
-const offerPolicies = () => ({
+const offerPolicies = (product: Product) => ({
   shippingDetails: {
     '@type': 'OfferShippingDetails',
-    shippingRate: { '@type': 'MonetaryAmount', value: delivery.price, currency: 'JOD' },
+    shippingRate: { '@type': 'MonetaryAmount', value: product.id === 'bundle-power' ? 0 : delivery.price, currency: 'JOD' },
     shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'JO' },
   },
   ...(returns ? { hasMerchantReturnPolicy: {
@@ -246,9 +260,9 @@ const storeData = () => ({
   '@type': 'Store',
   '@id': `${site}/#store`,
   name: shop.name,
-  alternateName: ['Pure Honey - عسل النقاء', 'Al-Naqaa Honey'],
+  alternateName: ['Naqaa Honey', 'Pure Honey - عسل النقاء', 'Al-Naqaa Honey'],
   slogan: 'عسل النقاء صحة وشفاء',
-  description: 'محل عسل أردني في الزرقاء الجديدة: عسل طبيعي مفحوص مخبريًا (سدر، جرجير، حبة البركة، حمضيات، مرار، شوكيات)، عكبر، غذاء ملكات النحل وحبوب اللقاح، مع توصيل لكل محافظات الأردن.',
+  description: 'محل عسل النقاء في الزرقاء الجديدة، شارع الكرامة. عسل بلدي من المفرق وعسل سدر بيشاور وعسل أبيض وشمع وعكبر وغذاء ملكات النحل. تذوّق بالمحل وتوصيل لكل محافظات الأردن.',
   url: site,
   telephone: '+962782307118',
   image: [`${site}/naqaa-logo-square.jpg`, `${site}/storefront-preview.jpg`],
@@ -288,11 +302,14 @@ function renderLocal(kind: 'zarqa' | 'delivery') {
         <li>العنوان: ${shop.city}، ${shop.street}، الأردن (<bdi dir="ltr">${shop.plusCode}</bdi>)</li>
         <li>التلفون والواتساب: <a href="tel:+962782307118" dir="ltr">0782307118</a></li>
         <li><a href="${shop.map}" target="_blank" rel="noopener">افتح موقع المحل على خرائط Google</a></li>
+        <li><a href="https://wa.me/962782307118">راسلنا على واتساب</a> · <a href="${facebookPage}">فيسبوك</a> · <a href="${shop.sameAs[0]}">إنستغرام</a></li>
       </ul>
+      <h2>كيف تختار العسل قبل الزيارة؟</h2>
+      <p>إذا بتحب القوام الكريمي، جرّب <a href="/products/white/">العسل الأبيض</a> أو <a href="/products/jarjeer/">عسل الجرجير</a>. وإذا بتفضّل الطعم القوي، قارن <a href="/products/sidr/">سدر بيشاور</a> مع <a href="/products/shoukayat/">عسل الشوكيات من المفرق</a>. <a href="/articles/honey-prices-jordan/">شوف أسعار الكيلو والنصف والوقية</a>.</p>
       <h2>ليش تشتري من محلنا؟</h2>
       <ul>
         <li>تقدر تتذوق العسل قبل ما تشتري.</li>
-        <li>عسل مفحوص مخبريًا عليه ختم نقابة النحالين ورمز QR للتتبع.</li>
+        <li>على عبوات عسل المفرق المختومة، امسح رمز QR لتتبّع العبوة. <a href="/articles/real-honey/">كيف تتحقق من مصدر العسل؟</a></li>
         <li>أحجام بالكيلو ونصف الكيلو والوقية.</li>
         <li>تقدر تطلب من الموقع وتستلم من المحل، أو نوصلك لباب البيت.</li>
       </ul>
@@ -300,6 +317,7 @@ function renderLocal(kind: 'zarqa' | 'delivery') {
         <h2 id="honey-title">أنواع العسل عندنا</h2>
         ${list}
       </section>
+      <p>جرّبت عسل النقاء؟ <a href="${reviewLink}" target="_blank" rel="noopener">شارك تجربتك على Google</a>.</p>
       <p><a href="/delivery/">توصيل لكل محافظات الأردن ←</a> · <a href="/articles/">مقالات عن العسل</a></p>
     </article>
   </main>`,
@@ -344,7 +362,7 @@ const faq: [string, string][] = [
   ['كم أجرة التوصيل؟', `${deliveryRule.ar} والتوصيل على مدار الأسبوع.`],
   ['بقدر أستلم من المحل؟', `أكيد. اختار «استلام من المحل» بالسلة وحدد اليوم والوقت اللي بناسبك، وتعال على محلنا في ${shop.city}، ${shop.street}.`],
   ['بقدر أتذوق العسل قبل ما أشتري؟', 'نعم، زورنا بالمحل وتذوّق الأنواع قبل ما تختار.'],
-  ['كيف بعرف إنه عسلكم أصلي؟', 'عسلنا مفحوص مخبريًا، وعليه ختم نقابة النحالين الأردنيين ورمز QR للتتبع.'],
+  ['كيف بعرف إنه عسلكم أصلي؟', 'اسأل عن مصدر النوع اللي اخترته. على عبوات عسل المفرق المختومة، امسح رمز QR لختم نقابة النحالين الأردنيين عشان تتبّع العبوة.'],
   ['شو الأحجام المتوفرة؟', 'أنواع العسل متوفرة بالكيلو ونصف الكيلو والوقية (250 غرام) لبعض الأنواع. ومنتجات النحل والعناية بالبشرة بعبواتها.'],
   ['العسل تبلور (جمد)، هل فيه مشكلة؟', 'لا، التبلور طبيعي بمعظم أنواع العسل الأصلي، خصوصًا عسل الجرجير. إذا بدك ترجعه سائل حط العبوة بماي دافي (أقل من 40 درجة) وحرّكه.'],
   ['كيف بحفظ العسل؟', 'بعبوة مسكرة، بدرجة حرارة الغرفة، بعيد عن الشمس والرطوبة. لا تحطه بالثلاجة، واستعمل معلقة ناشفة.'],
@@ -378,15 +396,16 @@ function renderFaq() {
 // a link to its page, and the articles. The app replaces it as soon as it starts.
 function homeFallback() {
   const groups: [string, string][] = [['honey', 'أنواع العسل'], ['bee', 'منتجات النحل'], ['dermoder', 'العناية بالبشرة']];
-  const section = ([category, heading]: [string, string]) => `<h2>${heading}</h2><ul>${products.filter(product => product.category === category).map(product => `<li><a href="${productPath(product.id)}">${escapeHtml(product.name.ar)}</a> <span>${product.price} د.أ</span></li>`).join('')}</ul>`;
+  const section = ([category, heading]: [string, string]) => `<h2>${heading}</h2><ul>${products.filter(product => product.category === category).map(product => `<li><a href="${productPath(product.id)}">${escapeHtml(product.name.ar)}</a> <span>${product.price} د.أ${product.category === 'honey' ? ' للكيلو' : product.id === 'honeycomb' ? ' لـ500 غ' : ''}</span></li>`).join('')}</ul>`;
   // Visitors see the opening screen from index.html (#splash) on top of this; the text is for search engines
   // and only shows if the app hasn't started after 15 seconds.
   return `<div class="prerender" style="max-width:60rem;margin:auto;padding:2rem 1.25rem;color:#f1dfb5;background:#0b0705;font-family:system-ui,sans-serif;line-height:1.7">
       <h1>عسل النقاء: محل عسل طبيعي أصلي في الزرقاء الجديدة، الأردن</h1>
-      <p>عسل طبيعي مفحوص مخبريًا ومختوم من نقابة النحالين الأردنيين: عسل سدر، جرجير، حبة البركة، حمضيات، مرار، شوكيات، وعسل أبيض، مع العكبر وغذاء ملكات النحل وحبوب اللقاح. اطلب من الموقع ونوصلك لكل محافظات الأردن، أو زورنا في ${shop.city}، ${shop.street}. الدوام: ${hours.text}. تلفون: 0782307118.</p>
+      <p>عسل بلدي من المفرق، وعسل سدر بيشاور وعسل أبيض وعسل كينا، مع شمع العسل والعكبر وغذاء ملكات النحل وحبوب اللقاح. اطلب من الموقع ونوصلك لكل محافظات الأردن، أو زورنا في ${shop.city}، ${shop.street}. الدوام: ${hours.text}. تلفون: 0782307118.</p>
       ${groups.map(section).join('\n      ')}
+      <h2>بكجات العسل</h2><ul>${listings.filter(isBundle).map(p => `<li><a href="${productPath(p.id)}">${escapeHtml(p.name.ar)}</a> ${p.price} د.أ</li>`).join('')}</ul>
       <h2>مقالات</h2><ul>${articles.map(article => `<li><a href="${articlePath(article.slug)}">${escapeHtml(article.title)}</a></li>`).join('')}</ul>
-      <p><a href="/zarqa/">محلنا في الزرقاء</a> · <a href="/delivery/">التوصيل لكل المحافظات</a></p>
+      <p><a href="/products/">كل المنتجات والأسعار</a> · <a href="/zarqa/">محلنا في الزرقاء</a> · <a href="/delivery/">التوصيل لكل المحافظات</a> · <a href="/faq/">أسئلة شائعة</a></p>
     </div>`;
 }
 
@@ -394,7 +413,7 @@ function productCard(id: string) {
   const product = products.find(item => item.id === id);
   if (!product) return '';
   const image = studioShots[id] ? `/catalog-thumbnails/${id}.webp` : largeImage(product.image);
-  return `<li><a href="${productPath(id)}"><img src="${escapeHtml(image)}" alt="${escapeHtml(product.name.ar)} من عسل النقاء" loading="lazy" decoding="async"><span>${escapeHtml(product.name.ar)}</span><strong><bdi>${product.price}</bdi> د.أ</strong></a></li>`;
+  return `<li><a href="${productPath(id)}"><img src="${escapeHtml(image)}" alt="${escapeHtml(product.name.ar)} من عسل النقاء" loading="lazy" decoding="async"><span>${escapeHtml(product.name.ar)}</span><strong><bdi>${product.price}</bdi> د.أ${product.category === 'honey' ? ' للكيلو' : product.id === 'honeycomb' ? ' لـ500 غ' : ''}</strong></a></li>`;
 }
 
 const months = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
@@ -475,6 +494,7 @@ function renderArticle(article: Article) {
       <img class="article-photo" src="/images/articles/${image.name}.webp" alt="${escapeHtml(image.alt)}" width="1200" height="${image.height}" fetchpriority="high" decoding="async">` : ''}${contents}${article.sections.map(renderSection).join('')}${asked ? `
       <h2 id="faq">أسئلة شائعة</h2>
       ${questions.map(({ question, answer }) => `<details class="faq"><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`).join('\n      ')}` : ''}
+      ${['honey-prices-jordan', 'honey-types', 'real-honey'].includes(article.slug) ? `<p class="see"><a href="/products/#honey">اختار الوزن وشوف سعر كل عبوة</a> · <a href="/zarqa/">تذوّق في الزرقاء</a> · <a href="/delivery/">احسب أجرة التوصيل</a></p>` : ''}
       <section class="article-products" aria-labelledby="products-title">
         <h2 id="products-title">منتجات من عسل النقاء</h2>
         <ul>${article.products.map(productCard).join('')}</ul>
@@ -507,6 +527,70 @@ function renderArticleIndex() {
   });
 }
 
+// Optional text directory for clients that consume Markdown. All destinations are ordinary public pages.
+function textDirectory() {
+  return [
+    '# عسل النقاء | Naqaa Honey',
+    `> محل عسل في ${shop.city}، ${shop.street}، الأردن. ${deliveryRule.ar}`,
+    `الدوام ${hours.text}. الهاتف والواتساب ${phone}.`,
+    '## زيارة المحل والشراء',
+    `- [المنتجات والأحجام والأسعار بالدينار الأردني](${site}/products/)`,
+    `- [موقع عسل النقاء في الزرقاء والتذوّق قبل الشراء](${site}/zarqa/)`,
+    `- [التوصيل في الأردن والاستلام من المحل](${site}/delivery/)`,
+    `- [الأسئلة الشائعة](${site}/faq/)`,
+    ...groups.flatMap(group => [`## ${group.title}`, ...group.items.map(p =>
+      `- [${p.name.ar} | ${p.name.en}](${site}${productPath(p.id)}): ${p.description.ar} ${origins[p.id] ?? ''} ${choices(p).map(v => v.label + ' — ' + v.price + ' د.أ').join('، ')}`
+    )]),
+    '## أدلة عسل النقاء',
+    ...articles.map(a => `- [${a.title}](${site}${articlePath(a.slug)})`),
+    '',
+  ].join('\n');
+}
+
+function breadcrumbs(parts: { name: string; url: string }[]) {
+  return {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [{ name: shopName, url: site + '/' }, ...parts].map(({ name, url }, i) => ({
+      '@type': 'ListItem', position: i + 1, name, item: url,
+    })),
+  };
+}
+
+/** A permanent, linkable shelf. Every price link opens the selected size on its detail page. */
+function renderCatalog() {
+  const url = site + '/products/';
+  const title = 'العسل ومنتجات النحل في الأردن | أسعار عسل النقاء';
+  const list = {
+    '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, url, inLanguage: 'ar-JO',
+    isPartOf: { '@id': site + '/#website' },
+    mainEntity: { '@type': 'ItemList', itemListElement: groups.flatMap(group => group.items).map((p, i) => ({
+      '@type': 'ListItem', position: i + 1, name: p.name.ar, url: site + productPath(p.id),
+    })) },
+  };
+  const card = (p: Product) => {
+    const photo = isBundle(p) ? p.image : `/catalog-thumbnails/${p.id}.webp`;
+    const path = productPath(p.id);
+    const priceLinks = choices(p).map(v => `<a href="${escapeHtml(v.url.slice(site.length))}" aria-label="${escapeHtml(p.name.ar)}، ${escapeHtml(v.label)}، ${v.price} دينار"><bdi>${escapeHtml(v.label)}</bdi> <strong><bdi>${v.price}</bdi> د.أ</strong></a>`).join('');
+    return `<li class="shelf-item"><a class="item-name" href="${path}"><img src="${escapeHtml(photo)}" alt="" width="160" height="200" loading="lazy"><h3>${escapeHtml(p.name.ar)}</h3></a>
+      <p>${escapeHtml(p.description.ar)} ${escapeHtml(origins[p.id] ?? '')}</p>
+      <div class="item-weights">${priceLinks}</div></li>`;
+  };
+  return articleShell({
+    url, title, description: 'أسعار العسل البلدي والمستورد، الشمع والعكبر وحبوب اللقاح والبكجات والصابون ومنتجات ديرمودير. اختر الحجم للطلب في الأردن أو الاستلام من الزرقاء الجديدة.',
+    image: site + '/images/articles/prices.jpg',
+    head: jsonLd(list) + jsonLd(breadcrumbs([{ name: 'المنتجات', url }])),
+    body: `<main class="article catalog">
+      <nav aria-label="مسار الصفحة"><a href="/">عسل النقاء</a> / المنتجات</nav>
+      <h1>منتجات عسل النقاء وأسعارها في الأردن</h1>
+      <p class="lead">اختار الوزن أو العبوة لتشوف تفاصيل المنتج وتطلبه. بتقدر تتذوّق العسل في <a href="/zarqa/">محلنا بشارع الكرامة في الزرقاء الجديدة</a> قبل الشراء.</p>
+      <p>${deliveryRule.ar} <a href="/delivery/">تفاصيل التوصيل</a> · <a href="/articles/honey-prices-jordan/">قارن أسعار الكيلو ونصف الكيلو والوقية</a></p>
+      <nav class="shelf-links" aria-label="أقسام المنتجات">${groups.map(g => `<a href="#${g.id}">${g.short}</a>`).join('')}</nav>
+      ${groups.map(g => `<section aria-labelledby="${g.id}"><h2 id="${g.id}">${g.title}</h2>
+        <a href="${g.guide}">${g.link}</a><ul class="shelf">${g.items.map(card).join('')}</ul></section>`).join('\n')}
+    </main>`,
+  });
+}
+
 /** The same static pages during local development (npm run dev), built fresh on every request. */
 function devPages(): Plugin {
   return {
@@ -516,11 +600,12 @@ function devPages(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         const path = (req.url ?? '').split('?')[0].replace(/\/?$/, '/');
         let html: string | undefined;
-        const product = products.find(item => productPath(item.id) === path);
+        const product = listings.find(item => productPath(item.id) === path);
         if (product) {
           const models: Record<string, ModelEntry> = JSON.parse(await readFile(resolve(import.meta.dirname, 'public/models/models.json'), 'utf8'));
           html = renderProduct(product, '/src/product-page/main.ts', models[product.id]);
-        } else if (path === '/articles/') html = renderArticleIndex();
+        } else if (path === '/products/') html = renderCatalog();
+        else if (path === '/articles/') html = renderArticleIndex();
         else if (path === '/faq/') html = renderFaq();
         else if (path === '/zarqa/' || path === '/delivery/') html = renderLocal(path === '/zarqa/' ? 'zarqa' : 'delivery');
         else {
@@ -547,7 +632,14 @@ export function productPages(): Plugin[] {
       // The 3D jar's own scripts, fetched with the page instead of after it.
       const viewerFiles = Object.values(bundle).filter(file => file.type === 'chunk' && ['jar3d', 'jar-geometry', 'three.module'].includes(file.name)).map(file => '/' + file.fileName);
       const models: Record<string, ModelEntry> = JSON.parse(await readFile(resolve(import.meta.dirname, 'public/models/models.json'), 'utf8'));
-      await Promise.all(products.map(async product => {
+      await mkdir(resolve(dir, 'products'), { recursive: true });
+      await writeFile(resolve(dir, 'products', 'index.html'), renderCatalog(), 'utf8');
+      await writeFile(resolve(dir, 'llms.txt'), textDirectory(), 'utf8');
+      await mkdir(resolve(dir, 'feeds'), { recursive: true });
+      for (const [filename, contents] of Object.entries(catalogFiles())) {
+        await writeFile(resolve(dir, 'feeds', filename), contents, 'utf8');
+      }
+      await Promise.all(listings.map(async product => {
         const directory = resolve(dir, 'products', product.id);
         await mkdir(directory, { recursive: true });
         await writeFile(resolve(directory, 'index.html'), renderProduct(product, script, models[product.id], viewerFiles), 'utf8');
@@ -582,13 +674,14 @@ export function productPages(): Plugin[] {
       // Unknown addresses get the app (which shows its own 'page not found') with a real 404 status.
       await writeFile(resolve(dir, '404.html'), home, 'utf8');
       await writeFile(homeFile, home
-        .replace('</head>', `  <script type="application/ld+json">${JSON.stringify(storeData()).replace(/</g, '\\u003c')}</script>\n  </head>`)
+        .replace('</head>', `  ${jsonLd({ '@context': 'https://schema.org', '@type': 'WebSite', '@id': site + '/#website', name: shopName, alternateName: 'Naqaa Honey', url: site + '/', inLanguage: 'ar-JO', publisher: { '@id': site + '/#store' } })}
+  <script type="application/ld+json">${JSON.stringify(storeData()).replace(/</g, '\\u003c')}</script>\n  </head>`)
         .replace('<div id="splash"', `<div id="splash" data-warm="${warm.join(' ')}"`)
         .replace('<div id="root"></div>', `<div id="root">${homeFallback()}</div>`), 'utf8');
-      const articleEntries = [`  <url><loc>${site}/faq/</loc></url>`, `  <url><loc>${site}/zarqa/</loc></url>`, `  <url><loc>${site}/delivery/</loc></url>`, `  <url><loc>${site}/articles/</loc></url>`, ...articles.map(article => `  <url><loc>${site + articlePath(article.slug)}</loc><lastmod>${article.updated ?? article.published}</lastmod>${article.image ? `<image:image><image:loc>${articleImage(article)}</image:loc></image:image>` : ''}</url>`)].join('\n');
-      const entries = products.map(product => `  <url>
+      const articleEntries = [`  <url><loc>${site}/products/</loc></url>`, `  <url><loc>${site}/faq/</loc></url>`, `  <url><loc>${site}/zarqa/</loc></url>`, `  <url><loc>${site}/delivery/</loc></url>`, `  <url><loc>${site}/articles/</loc></url>`, ...articles.map(article => `  <url><loc>${site + articlePath(article.slug)}</loc><lastmod>${article.updated ?? article.published}</lastmod>${article.image ? `<image:image><image:loc>${articleImage(article)}</image:loc></image:image>` : ''}</url>`)].join('\n');
+      const entries = listings.map(product => `  <url>
     <loc>${site + productPath(product.id)}</loc>
-    <image:image><image:loc>${escapeHtml(site + (studioShots[product.id] ? `/images/spin/${product.id}-main.webp` : product.image))}</image:loc></image:image>
+    <image:image><image:loc>${escapeHtml(site + listingPhoto(product))}</image:loc></image:image>
   </url>`).join('\n');
       await writeFile(resolve(dir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"

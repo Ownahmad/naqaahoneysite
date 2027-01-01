@@ -164,3 +164,22 @@ footer p { margin: .3rem 0; }
   .speed-toggle, .speed-actions li { transition: none; }
   .buy button.is-busy::after, .buy button.is-done { animation: none; }
 }
+
+/* Fast, linkable catalog for visitors comparing sizes and prices. */
+.product-alias { color: #775c42; margin: .4rem 0 .8rem; font-size: .9rem; }
+main.catalog { max-width: 70rem; }
+.catalog .lead { max-width: 46rem; }
+.shelf-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.35rem; }
+.shelf-links a { color: #fff4dc; background: #3c2518; text-decoration: none; padding: .7rem 1.1rem; border-radius: 2rem; font-weight: 700; }
+.catalog h2 { margin-bottom: .45rem; }
+.shelf { display: grid; gap: 1.2rem; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.shelf-item { display: flex; flex-direction: column; padding: 1rem; background: #fffdf9; border: 1px solid #ecdcc2; border-radius: 1.2rem; }
+.item-name { display: block; text-decoration: none; color: inherit; }
+.item-name h3 { font-size: 1.14rem; margin: .7rem 0 0; }
+.item-name img { display: block; object-fit: contain; width: 100%; border-radius: .8rem; background: #fff; }
+.shelf-item p { font-size: .94rem; margin: .4rem 0 1rem; color: #644730; }
+.item-weights { display: grid; gap: .35rem; margin-top: auto; }
+.item-weights a { color: #372015; padding: .55rem .8rem; background: #fff3dc; border-radius: .65rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem; text-decoration: none; }
+.item-weights strong { color: #754700; }
+.item-weights a:hover, .item-weights a:focus-visible { background: #ffe1a5; }
+.item-name:hover h3 { text-decoration: underline; }

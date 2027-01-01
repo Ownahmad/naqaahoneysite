@@ -17,6 +17,24 @@ function setupCart() {
   const form = document.querySelector<HTMLFormElement>('[data-add-to-cart]');
   if (!form) return;
   const productId = form.dataset.product!;
+  const radios = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="size"]'));
+  const url = new URL(location.href);
+  const selected = radios.find(input => input.value === url.searchParams.get('size'));
+  if (selected) selected.checked = true;
+  const updateLink = () => {
+    const active = radios.find(input => input.checked);
+    if (!active || radios.length < 2) return;
+    const link = new URL(location.href);
+    link.searchParams.set('size', active.value);
+    const share = document.querySelector<HTMLElement>('[data-share]');
+    if (share) share.dataset.url = link.origin + link.pathname + link.search;
+    return link;
+  };
+  updateLink();
+  form.addEventListener('change', () => {
+    const link = updateLink();
+    if (link) history.replaceState(history.state, '', link);
+  });
   const status = form.querySelector<HTMLElement>('[data-cart-status]')!;
   const count = document.querySelector<HTMLElement>('[data-cart-count]');
   const showCount = () => {
