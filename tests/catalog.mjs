@@ -31,6 +31,9 @@ test('every size has the same SKU, URL and price in the feeds, catalog and produ
   for (const [i, record] of feed.entries()) {
     assert(!ids.has(record.item_id));
     ids.add(record.item_id);
+    assert.deepEqual(record.target_countries, ['JO']);
+    assert.equal(record.seller_url, origin + '/');
+    assert.match(record.price, /^\d+\.\d{2} JOD$/);
     const url = new URL(record.url);
     pages.add(url.origin + url.pathname);
     assert.equal(url.origin, origin);

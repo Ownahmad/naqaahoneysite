@@ -54,7 +54,9 @@ export function catalogFiles() {
   const items = listings.flatMap(p => choices(p).map(v => ({
     item_id: v.sku, title: v.title, url: v.url, price: `${v.price.toFixed(2)} JOD`,
     description: [p.description.ar, origins[p.id]].filter(Boolean).join(' '),
-    brand: brandOf(p), seller_name: shopName, image_url: site + listingPhoto(p),
+    brand: brandOf(p), seller_name: shopName, seller_url: site + '/', image_url: site + listingPhoto(p),
+    // Jordan only. Do not submit to a platform defaulting to US until JO/JOD is enabled there.
+    target_countries: ['JO'],
     availability: 'in_stock', condition: 'new', offer_id: `naqaa-${v.sku}`,
     ...(p.quantities.length > 1 ? { group_id: p.id, listing_has_variations: true, variant_dict: { size: v.size } } : {}),
   })));
