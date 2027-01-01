@@ -84,7 +84,7 @@ const also: Record<string, { names?: string; good?: string }> = {
   'coriander-parsley': { names: 'كسبره kuzbara' },
   nuts: { names: 'لوز جوز كاجو mukassarat', good: 'طاقه بروتين فطور رياضه' },
   shoukayat: { names: 'شوك شوكه shokiyat', good: 'طاقه اكسده' },
-  kina: { names: 'كيناوي كينيا يوكاليبتوس اوكالبتوس keena eucalyptus' },
+  kina: { names: 'كيناوي كينيا يوكاليبتوس اوكالبتوس keena eucalyptus', good: 'حلق كحه سعال زكام رشح نوم اكسده' },
   honeycomb: { names: 'شهد اقراص قرص خليه نخاريب shahd sham3 comb wax', good: 'جيوب حلق لثه فم' },
   'royal-jelly': { names: 'ملكه ملكات رويال جيلي جلي بودره', good: 'نشاط حيويه طاقه بروتين' },
   pollen: { names: 'طلع غبار لقاح', good: 'بروتين طاقه نشاط' },

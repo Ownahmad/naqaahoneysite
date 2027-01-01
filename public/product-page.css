@@ -87,6 +87,37 @@ main.article { display: block; max-width: 46rem; }
 .faq { margin-block: .7rem; padding: .9rem 1.1rem; border: 1px solid #ecdcc2; border-radius: 1rem; background: #fffdf8; }
 .faq summary { font-weight: 800; cursor: pointer; }
 .faq p { margin: .6rem 0 0; }
+/* Long articles: date, contents, tables, numbered steps, a product in the middle of the text, sources */
+.article h2[id] { scroll-margin-top: 5.5rem; }
+.article .updated { margin: .3rem 0 0; color: #6b5140; font-size: .92rem; }
+.article-photo { display: block; width: 100%; height: auto; margin-block: 1.25rem; border-radius: 1.25rem; background: #f8edda; }
+.toc { margin-block: 1.25rem; padding: .9rem 1.1rem; border: 1px solid #ecdcc2; border-radius: 1rem; background: #fff3dc; }
+.toc summary { font-weight: 800; cursor: pointer; }
+.article summary { line-height: 1.6; }
+.toc ol { margin: .6rem 0 0; padding-inline-start: 1.5rem; line-height: 1.6; }
+.toc a { display: block; padding-block: .3rem; }
+.table { margin-block: 1rem; overflow-x: auto; border: 1px solid #ecdcc2; border-radius: 1rem; background: #fffdf8; }
+.table table { width: 100%; border-collapse: collapse; line-height: 1.55; }
+.table caption { padding: .75rem .9rem .5rem; color: #6b5140; font-size: .92rem; text-align: start; }
+.table :is(th, td) { padding: .6rem .55rem; text-align: start; vertical-align: top; }
+.table :is(th, td):first-child { padding-inline-start: .9rem; }
+.table :is(th, td):last-child { padding-inline-end: .9rem; }
+.table thead { background: #fff3dc; }
+.table tbody :is(th, td) { border-top: 1px solid #ecdcc2; }
+.article .steps { list-style: none; margin-block: .8rem 1rem; padding: 0; display: grid; gap: .8rem; line-height: 1.75; counter-reset: step; }
+.steps li { position: relative; padding-inline-start: 2.6rem; counter-increment: step; }
+.steps li::before { content: counter(step); position: absolute; inset-inline-start: 0; top: 0; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: #d99a2b; color: #241a0f; font-weight: 800; line-height: 1; }
+.buy-here { display: flex; align-items: center; gap: .9rem; margin-block: 1.1rem; padding: .7rem; padding-inline-end: 1rem; border: 1px solid #ecdcc2; border-radius: 1rem; background: #fffdf8; color: #2d1b12; text-decoration: none; }
+.buy-here:hover { border-color: #d99a2b; }
+.buy-here img { flex: none; width: 4.25rem; height: auto; aspect-ratio: 4 / 5; object-fit: contain; border-radius: .7rem; background: #fff; }
+.buy-here span { flex: 1; display: grid; gap: .2rem; line-height: 1.5; }
+.buy-here small { color: #684018; font-size: .95rem; }
+.buy-here i { font-style: normal; white-space: nowrap; }
+.buy-here b { flex: none; padding: .5rem 1rem; border-radius: 999px; background: #d99a2b; color: #241a0f; }
+.see a { font-weight: 700; }
+.sources { margin-top: 2rem; color: #6b5140; font-size: .92rem; }
+.sources h2 { font-size: 1.1rem; }
+.sources ul { margin: 0; padding-inline-start: 1.2rem; }
 .cities { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .cities li { padding: .35rem .85rem; border-radius: 999px; background: #fff3dc; border: 1px solid #ecdcc2; font-weight: 700; }
 .article-list { list-style: none; padding: 0; display: grid; gap: .9rem; }

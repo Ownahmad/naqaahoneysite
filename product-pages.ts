@@ -4,7 +4,7 @@ import type { OutputBundle } from 'rollup';
 import type { Plugin } from 'vite';
 import { deliveryRule, products, productPath, sizePrice, studioShots, type Product } from './src/products';
 import { productDetails } from './src/product-details';
-import { articles, articlePath, type Article } from './src/articles';
+import { articles, articlePath, type Article, type ArticleLink, type ArticleSection } from './src/articles';
 import { closeProducts, delivery, hours, longTexts, origins, pageMeta, returns, tested } from './src/seo';
 
 const site = 'https://honeynaqaa.com';
@@ -97,7 +97,8 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
         <h2 id="close-title">منتجات قد تعجبك</h2>
         <ul>${closeProducts[product.id].map(productCard).join('')}</ul>
       </section>` : '';
-  const reading = articles.filter(article => article.products.includes(product.id));
+  // The articles about this very product first, then the ones that mention it.
+  const reading = articles.filter(article => article.products.includes(product.id)).sort((a, b) => Number(b.about === product.id) - Number(a.about === product.id)).slice(0, 5);
   const related = reading.length ? `
       <section class="read-more" aria-labelledby="read-more-title">
         <h2 id="read-more-title">اقرأ أيضًا</h2>
@@ -171,7 +172,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
 }
 
 // Shared page shell for the articles: same header, footer and stylesheet as the product pages.
-function articleShell({ title, description, url, keywords, head = '', body }: { title: string; description: string; url: string; keywords?: string[]; head?: string; body: string }) {
+function articleShell({ title, description, url, keywords, image, head = '', body }: { title: string; description: string; url: string; keywords?: string[]; image?: string; head?: string; body: string }) {
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -186,7 +187,8 @@ function articleShell({ title, description, url, keywords, head = '', body }: { 
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${url}">
-  <meta property="og:image" content="${site}/images/brand-logo.webp">
+  <meta property="og:image" content="${image ?? `${site}/images/brand-logo.webp`}">
+  ${image ? '<meta name="twitter:card" content="summary_large_image">' : ''}
   <meta property="og:locale" content="ar_JO">
   ${head}
   <link rel="stylesheet" href="/product-page.css">
@@ -395,8 +397,41 @@ function productCard(id: string) {
   return `<li><a href="${productPath(id)}"><img src="${escapeHtml(image)}" alt="${escapeHtml(product.name.ar)} من عسل النقاء" loading="lazy" decoding="async"><span>${escapeHtml(product.name.ar)}</span><strong><bdi>${product.price}</bdi> د.أ</strong></a></li>`;
 }
 
+const months = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+const longDate = (iso: string) => { const [year, month, day] = iso.split('-').map(Number); return `${day} ${months[month - 1]} ${year}`; };
+const jsonLd = (data: object) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+const articleLink = ({ text, href }: ArticleLink) => `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>`;
+const articleImage = (article: Article) => article.image && `${site}/images/articles/${article.image.name}.jpg`;
+
+/** Inside an article: one product with its picture and all its prices. */
+function buyHere(id: string) {
+  const product = products.find(item => item.id === id);
+  if (!product) throw new Error(`An article offers "${id}", which is not a product.`);
+  const words: Record<string, string> = { kilo: 'الكيلو', half: 'نصف الكيلو', ounce: 'الوقية' };
+  const prices = product.quantities.map(size => `<i>${product.category === 'honey' ? words[size.key] : `${size.multiplier * 1000} غرام`} <bdi>${sizePrice(product, size)}</bdi> د.أ</i>`).join('، ');
+  return `<a class="buy-here" href="${productPath(id)}"><img src="/catalog-thumbnails/${id}.webp" alt="" width="68" height="85" loading="lazy" decoding="async"><span><strong>${escapeHtml(product.name.ar)}</strong><small>${prices}</small></span><b>اطلبه</b></a>`;
+}
+
+function renderSection(section: ArticleSection, index: number) {
+  const { table } = section;
+  const text = (lines: string[] = []) => lines.map(line => `<p>${escapeHtml(line)}</p>`);
+  const items = (lines: string[]) => lines.map(line => `<li>${escapeHtml(line)}</li>`).join('');
+  const cell = (value: string | ArticleLink) => typeof value === 'string' ? escapeHtml(value) : articleLink(value);
+  return [
+    `<h2 id="s-${index + 1}">${escapeHtml(section.heading)}</h2>`,
+    ...text(section.paragraphs),
+    table ? `<div class="table"><table><caption>${escapeHtml(table.caption)}</caption><thead><tr>${table.head.map(head => head ? `<th scope="col">${escapeHtml(head)}</th>` : '<td></td>').join('')}</tr></thead><tbody>${table.rows.map(([first, ...rest]) => `<tr><th scope="row">${cell(first)}</th>${rest.map(value => `<td>${cell(value)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '',
+    section.steps ? `<ol class="steps" role="list">${items(section.steps)}</ol>` : '',
+    section.list ? `<ul>${items(section.list)}</ul>` : '',
+    ...text(section.after),
+    section.buy ? buyHere(section.buy) : '',
+    ...(section.links ?? []).map(link => `<p class="see">${articleLink(link)}</p>`),
+  ].filter(Boolean).map(line => `\n      ${line}`).join('');
+}
+
 function renderArticle(article: Article) {
   const url = site + articlePath(article.slug);
+  const { image, faq: questions = [], sources = [] } = article;
   const structuredData = {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -405,28 +440,41 @@ function renderArticle(article: Article) {
     keywords: article.keywords.join('، '),
     inLanguage: 'ar',
     datePublished: article.published,
-    dateModified: article.published,
+    dateModified: article.updated ?? article.published,
     mainEntityOfPage: url,
-    image: `${site}/images/brand-logo.webp`,
+    image: articleImage(article) ?? `${site}/images/brand-logo.webp`,
     author: { '@type': 'Organization', name: 'عسل النقاء', url: site },
     publisher: { '@type': 'Organization', name: 'عسل النقاء', logo: { '@type': 'ImageObject', url: `${site}/images/brand-logo.webp` } },
   };
-  const sections = article.sections.map(section => `
-      <h2>${escapeHtml(section.heading)}</h2>
-      ${section.paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('\n      ')}
-      ${section.list ? `<ul>${section.list.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}`).join('');
+  const path = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [['الرئيسية', `${site}/`], ['المقالات', `${site}/articles/`], [article.title, url]].map(([name, item], index) => ({ '@type': 'ListItem', position: index + 1, name, item })),
+  };
+  const asked = questions.length && {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: questions.map(({ question, answer }) => ({ '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer } })),
+  };
+  const contents = article.sections.length < 6 ? '' : `
+      <details class="toc"><summary>محتويات المقال</summary><ol>${article.sections.map((section, index) => `<li><a href="#s-${index + 1}">${escapeHtml(section.heading)}</a></li>`).join('')}${asked ? '<li><a href="#faq">أسئلة شائعة</a></li>' : ''}</ol></details>`;
   const others = articles.filter(other => other.slug !== article.slug);
   return articleShell({
     title: `${article.title} | عسل النقاء`,
     description: article.description,
     url,
     keywords: article.keywords,
-    head: `<script type="application/ld+json">${JSON.stringify(structuredData).replace(/</g, '\\u003c')}</script>`,
+    image: articleImage(article),
+    head: [structuredData, path, asked].filter(data => !!data).map(data => jsonLd(data)).join('\n  '),
     body: `<main class="article">
     <article>
       <nav aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / <a href="/articles/">المقالات</a></nav>
-      <h1>${escapeHtml(article.title)}</h1>
-      <p class="lead">${escapeHtml(article.intro)}</p>${sections}
+      <h1>${escapeHtml(article.title)}</h1>${article.updated ? `
+      <p class="updated">عسل النقاء، الزرقاء الجديدة. آخر تحديث: <time datetime="${article.updated}">${longDate(article.updated)}</time></p>` : ''}
+      <p class="lead">${escapeHtml(article.intro)}</p>${image ? `
+      <img class="article-photo" src="/images/articles/${image.name}.webp" alt="${escapeHtml(image.alt)}" width="1200" height="${image.height}" fetchpriority="high" decoding="async">` : ''}${contents}${article.sections.map(renderSection).join('')}${asked ? `
+      <h2 id="faq">أسئلة شائعة</h2>
+      ${questions.map(({ question, answer }) => `<details class="faq"><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`).join('\n      ')}` : ''}
       <section class="article-products" aria-labelledby="products-title">
         <h2 id="products-title">منتجات من عسل النقاء</h2>
         <ul>${article.products.map(productCard).join('')}</ul>
@@ -434,7 +482,11 @@ function renderArticle(article: Article) {
       <section class="read-more" aria-labelledby="more-title">
         <h2 id="more-title">مقالات أخرى</h2>
         <ul>${others.map(other => `<li><a href="${articlePath(other.slug)}">${escapeHtml(other.title)}</a></li>`).join('')}</ul>
-      </section>
+      </section>${sources.length ? `
+      <section class="sources" aria-labelledby="sources-title">
+        <h2 id="sources-title">المصادر</h2>
+        <ul>${sources.map(({ text, href }) => `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(text)}</a></li>`).join('')}</ul>
+      </section>` : ''}
     </article>
   </main>`,
   });
@@ -533,7 +585,7 @@ export function productPages(): Plugin[] {
         .replace('</head>', `  <script type="application/ld+json">${JSON.stringify(storeData()).replace(/</g, '\\u003c')}</script>\n  </head>`)
         .replace('<div id="splash"', `<div id="splash" data-warm="${warm.join(' ')}"`)
         .replace('<div id="root"></div>', `<div id="root">${homeFallback()}</div>`), 'utf8');
-      const articleEntries = [`  <url><loc>${site}/faq/</loc></url>`, `  <url><loc>${site}/zarqa/</loc></url>`, `  <url><loc>${site}/delivery/</loc></url>`, `  <url><loc>${site}/articles/</loc></url>`, ...articles.map(article => `  <url><loc>${site + articlePath(article.slug)}</loc><lastmod>${article.published}</lastmod></url>`)].join('\n');
+      const articleEntries = [`  <url><loc>${site}/faq/</loc></url>`, `  <url><loc>${site}/zarqa/</loc></url>`, `  <url><loc>${site}/delivery/</loc></url>`, `  <url><loc>${site}/articles/</loc></url>`, ...articles.map(article => `  <url><loc>${site + articlePath(article.slug)}</loc><lastmod>${article.updated ?? article.published}</lastmod>${article.image ? `<image:image><image:loc>${articleImage(article)}</image:loc></image:image>` : ''}</url>`)].join('\n');
       const entries = products.map(product => `  <url>
     <loc>${site + productPath(product.id)}</loc>
     <image:image><image:loc>${escapeHtml(site + (studioShots[product.id] ? `/images/spin/${product.id}-main.webp` : product.image))}</image:loc></image:image>
