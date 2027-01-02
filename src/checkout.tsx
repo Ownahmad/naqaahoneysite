@@ -5,7 +5,7 @@ import { api } from './api';
 import { SignIn, useAccount } from './account';
 import { Modal } from '@/components/modal';
 import { text, useI18n } from '@/i18n';
-import { deliveryFee, deliveryRule, orderLine } from './products';
+import { deliveryFee, deliveryRule, FREE_DELIVERY_CITY, orderLine } from './products';
 
 export type CartLine = { id: string; productId: string; quantityKey: string; count: number };
 
@@ -18,12 +18,13 @@ type Placed = { number: number; code: string; total: number; summary: string };
  * Checkout: the customer leaves their details and the order goes straight to the dashboard.
  * Afterwards they can track it, and optionally send a copy to the shop on WhatsApp.
  */
-export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: CartLine[]; onClose: () => void; onPlaced: () => void; whatsappHref: (message: string) => string }) {
+export function Checkout({ cart, newZarqa, setNewZarqa, onClose, onPlaced, whatsappHref }: { cart: CartLine[]; newZarqa: boolean; setNewZarqa: (on: boolean) => void; onClose: () => void; onPlaced: () => void; whatsappHref: (message: string) => string }) {
   const { customer, addresses, config } = useAccount();
   const { t, money, dir } = useI18n();
   const [mode, setMode] = useState<'delivery' | 'pickup'>('delivery');
-  const [addressId, setAddressId] = useState<number | 'new'>(addresses[0]?.id ?? 'new');
-  const [city, setCity] = useState('');
+  // A yes to «هل أنت في الزرقاء الجديدة؟» in the cart picks a saved address there, or a new one with that city already chosen.
+  const [addressId, setAddressId] = useState<number | 'new'>((newZarqa ? addresses.find(a => a.city === FREE_DELIVERY_CITY) : addresses[0])?.id ?? 'new');
+  const [city, setCity] = useState(newZarqa ? FREE_DELIVERY_CITY : '');
   const [location, setLocation] = useState('');
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,7 +54,9 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
   const lines = useMemo(() => cart.map(item => ({ item, line: orderLine(item.productId, item.quantityKey)! })).filter(entry => entry.line), [cart]);
   const toCity = addressId === 'new' ? city : addresses.find(a => a.id === addressId)?.city;
   const goods = lines.reduce((sum, { item, line }) => sum + line.unitPrice * item.count, 0);
-  const fee = mode === 'delivery' ? deliveryFee(toCity, cart.map(item => item.productId), goods) : 0;
+  const ids = cart.map(item => item.productId);
+  const usualFee = deliveryFee(null, ids, goods);
+  const fee = mode === 'delivery' ? deliveryFee(toCity, ids, goods) : 0;
   const total = goods + fee;
 
   const locate = () => {
@@ -170,7 +173,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
           )}
           {addressId === 'new' && <>
             <label className="nq-field"><span>{t(text('المدينة (اختياري)', 'City (optional)'))}</span>
-              <select name="city" value={city} onChange={event => setCity(event.target.value)}>
+              <select name="city" value={city} onChange={event => { setCity(event.target.value); setNewZarqa(event.target.value === FREE_DELIVERY_CITY); }}>
                 <option value="">{t(text('اختار المدينة', 'Choose a city'))}</option>
                 {(config?.cities ?? []).map(city => <option key={city} value={city}>{city === 'الزرقاء' ? t(text('الزرقاء (باقي المناطق)', 'الزرقاء (other areas)')) : city}</option>)}
               </select>
@@ -194,7 +197,7 @@ export function Checkout({ cart, onClose, onPlaced, whatsappHref }: { cart: Cart
 
         <div className="nq-summary">
           {lines.map(({ item, line }) => <div key={item.id} className="nq-row"><span>{t(line.name)} <span className="nq-muted">({t(line.size)}) × {item.count}</span></span><span>{money(line.unitPrice * item.count)}</span></div>)}
-          {mode === 'delivery' && <div className="nq-row"><span>{t(text('التوصيل', 'Delivery'))}</span><span>{fee ? money(fee) : t(text('مجاني', 'Free'))}</span></div>}
+          {mode === 'delivery' && <div className="nq-row"><span>{t(usualFee > fee ? text('توصيل مجاني', 'Free delivery') : text('التوصيل', 'Delivery'))}</span><span>{usualFee > fee ? <strong className="ship-free"><s>{money(usualFee)}</s> <span>{money(0)}</span></strong> : fee ? money(fee) : t(text('مجاني', 'Free'))}</span></div>}
           <div className="nq-row nq-total"><span>{t(text('المجموع', 'Total'))}</span><strong>{money(total)}</strong></div>
           <p className="nq-muted">{mode === 'delivery'
             ? <>{t(text('الدفع عند الاستلام.', 'Cash on delivery.'))}{fee > 0 && <> {t(deliveryRule)}</>}</>

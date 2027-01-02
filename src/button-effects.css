@@ -144,6 +144,10 @@
 .cart-ship { display: grid; gap: 7px; margin-bottom: 12px; font-size: .9rem; color: #2d1b12; }
 .cart-ship-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; font-weight: 700; }
 .cart-ship-row small { margin-inline-start: 4px; font-size: .8rem; font-weight: 500; color: #6b5140; }
+.cart-ship-ask { padding-bottom: 9px; border-bottom: 1px solid #ecdcc0; }
+/* New Zarqa: the usual fee crossed out beside the 0, in the cart and at the checkout. */
+.ship-free { display: inline-flex; align-items: baseline; gap: 10px; color: #256f3d; }
+.ship-free s { font-weight: 500; color: #6b5140; text-decoration: line-through 2px #b3261e; }
 .cart-ship-left { margin: 0; color: #865309; font-weight: 700; }
 .cart-ship-bar { display: block; height: 5px; border-radius: 5px; background: #ecdcc0; overflow: hidden; }
 .cart-ship-bar i { display: block; height: 100%; border-radius: inherit; background: #d99a2b; transition: width .45s cubic-bezier(.2, .8, .2, 1); }
