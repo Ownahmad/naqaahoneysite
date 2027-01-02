@@ -212,14 +212,38 @@ export const longTexts: Record<string, TextBlock[]> = {
   ],
 };
 
-/** Two products close to each one, linked under its long text. */
+/** A few products close to each one, linked at the end of its page. Google had found the soaps, creams and bee
+ * products but not read them: each had three links pointing at it, against ten or more for the honeys. */
 export const closeProducts: Record<string, string[]> = {
   sidr: ['jarjeer', 'marar'],
-  jarjeer: ['sidr', 'marar'],
-  citrus: ['spring', 'white'],
+  jarjeer: ['sidr', 'marar', 'bundle-power', 'white'],
+  citrus: ['spring', 'white', 'bundle-winter', 'coriander-parsley'],
   'black-seed': ['propolis-powder', 'sidr'],
   marar: ['sidr', 'jarjeer'],
   kina: ['sidr', 'marar'],
+  white: ['jarjeer', 'spring', 'honeycomb', 'kina'],
+  spring: ['citrus', 'white', 'pollen', 'coriander-parsley'],
+  'coriander-parsley': ['shoukayat', 'spring', 'nuts', 'citrus'],
+  shoukayat: ['marar', 'coriander-parsley', 'sidr', 'black-seed'],
+  nuts: ['coriander-parsley', 'royal-jelly', 'pollen', 'honeycomb'],
+  honeycomb: ['pollen', 'propolis-liquid', 'royal-jelly', 'kina'],
+  'royal-jelly': ['pollen', 'propolis-powder', 'bundle-power', 'honeycomb'],
+  pollen: ['royal-jelly', 'propolis-powder', 'soap-honey-pollen', 'propolis-liquid'],
+  'propolis-powder': ['propolis-liquid', 'pollen', 'bundle-winter', 'royal-jelly'],
+  'propolis-liquid': ['propolis-powder', 'pollen', 'soap-honey-propolis', 'honeycomb'],
+  'soap-honey': ['soap-honey-pollen', 'soap-honey-propolis', 'soap-royal-propolis', 'honeycomb'],
+  'soap-honey-pollen': ['soap-honey', 'soap-honey-propolis', 'soap-royal-propolis', 'pollen'],
+  'soap-honey-propolis': ['soap-honey', 'soap-honey-pollen', 'soap-royal-propolis', 'propolis-liquid'],
+  'soap-royal-propolis': ['soap-honey', 'soap-honey-pollen', 'soap-honey-propolis', 'propolis-powder'],
+  'dermoder-sunscreen': ['dermoder-vitamin-c', 'dermoder-cleansing-gel', 'dermoder-avocado-milk', 'dermoder-hand-cream'],
+  'dermoder-innova-mask': ['dermoder-cleansing-gel', 'dermoder-vitamin-c', 'dermoder-sunscreen', 'dermoder-avocado-milk'],
+  'dermoder-hand-cream': ['dermoder-avocado-milk', 'dermoder-men-antiwrinkle', 'dermoder-innova-mask', 'dermoder-sunscreen'],
+  'dermoder-avocado-milk': ['dermoder-hand-cream', 'dermoder-cleansing-gel', 'dermoder-innova-mask', 'dermoder-sunscreen'],
+  'dermoder-men-antiwrinkle': ['dermoder-sunscreen', 'dermoder-cleansing-gel', 'dermoder-hand-cream', 'dermoder-vitamin-c'],
+  'dermoder-vitamin-c': ['dermoder-sunscreen', 'dermoder-innova-mask', 'dermoder-men-antiwrinkle', 'dermoder-cleansing-gel'],
+  'dermoder-cleansing-gel': ['dermoder-avocado-milk', 'dermoder-vitamin-c', 'dermoder-men-antiwrinkle', 'dermoder-innova-mask'],
+  'bundle-winter': ['citrus', 'propolis-powder', 'black-seed', 'bundle-power'],
+  'bundle-power': ['jarjeer', 'royal-jelly'],
 };
 
 /** Opening hours. On Friday the shop opens after the noon prayer; Google needs a clock time, so 13:00 stands for it. */

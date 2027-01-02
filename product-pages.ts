@@ -7,7 +7,7 @@ import { productDetails } from './src/product-details';
 import { articles, articlePath, type Article, type ArticleLink, type ArticleSection } from './src/articles';
 import { closeProducts, delivery, hours, longTexts, origins, pageMeta, returns, tested } from './src/seo';
 
-import { brandOf, catalogFiles, choices, facebookPage, groups, isBundle, listingPhoto, listings, reviewLink, shopName, site } from './src/store-listings';
+import { brandOf, catalogFiles, choices, facebookPage, groups, googlePhoto, isBundle, listingPhoto, listings, reviewLink, shopName, site } from './src/store-listings';
 
 const phone = '0782307118';
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({
@@ -40,7 +40,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
   const defaultKey = defaultChoice.key;
   const shared = {
     description: product.description.ar,
-    image: [...new Set([image, site + product.image])].filter(path => !path.endsWith('.svg')),
+    image: [...new Set([site + googlePhoto(product), image, site + product.image])].filter(path => !path.endsWith('.svg')),
     brand: { '@type': 'Brand', name: brand },
   };
   const item = (variant: typeof defaultChoice) => ({
@@ -169,7 +169,7 @@ function renderProduct(product: Product, script: string, model: ModelEntry | und
   </main>
   <footer>
     <p><strong>عسل النقاء</strong>، محل عسل أردني. للتواصل والاستفسار: <a href="tel:+962${phone.slice(1)}" dir="ltr">${phone}</a></p>
-    <p><a href="/products/">كل المنتجات والأسعار</a> · <a href="/zarqa/">محلنا في الزرقاء</a> · <a href="/delivery/">التوصيل في الأردن</a> · <a href="/faq/">أسئلة شائعة</a> · <a href="/articles/">مقالات عن العسل ومنتجات النحل</a></p>
+    <p><a href="/products/">كل المنتجات والأسعار</a> · <a href="/zarqa/">محلنا في الزرقاء</a> · <a href="/delivery/">التوصيل في الأردن</a> · <a href="/faq/">أسئلة شائعة</a> · <a href="/articles/">مقالات عن العسل ومنتجات النحل</a> · <a href="${shop.map}" target="_blank" rel="noopener">مراجعات زباينا على Google</a></p>
   </footer>
   <div class="speed-dial" data-speed-dial>
     <ul class="speed-actions" id="speed-actions" hidden>
@@ -411,7 +411,7 @@ function homeFallback() {
 }
 
 function productCard(id: string) {
-  const product = products.find(item => item.id === id);
+  const product = listings.find(item => item.id === id);
   if (!product) return '';
   const image = studioShots[id] ? `/catalog-thumbnails/${id}.webp` : largeImage(product.image);
   return `<li><a href="${productPath(id)}"><img src="${escapeHtml(image)}" alt="${escapeHtml(product.name.ar)} من عسل النقاء" loading="lazy" decoding="async"><span>${escapeHtml(product.name.ar)}</span><strong><bdi>${product.price}</bdi> د.أ${product.category === 'honey' ? ' للكيلو' : product.id === 'honeycomb' ? ' لـ500 غ' : ''}</strong></a></li>`;
